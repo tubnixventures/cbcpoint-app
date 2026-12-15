@@ -1,0 +1,75 @@
+<script setup lang="ts">
+import { reactive, ref } from 'vue'
+import { institutionsApi } from '@/api/modules/institutions'
+import { useResource } from '@/composables/useResource'
+import { useUiStore } from '@/stores/ui'
+import PageHeader from '@/components/domain/PageHeader.vue'
+import UiCard from '@/components/ui/UiCard.vue'
+import UiTable from '@/components/ui/UiTable.vue'
+import UiBadge from '@/components/ui/UiBadge.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiInput from '@/components/ui/UiInput.vue'
+import UiModal from '@/components/ui/UiModal.vue'
+
+const ui = useUiStore()
+const list = useResource(() => institutionsApi.branches())
+const showCreate = ref(false)
+const saving = ref(false)
+const form = reactive({ name: '', code: '', countyOrState: '', town: '', address: '', email: '', phone: '' })
+
+async function create() {
+  saving.value = true
+  try {
+    await institutionsApi.createBranch({ ...form })
+    ui.notify('success', 'Branch created')
+    showCreate.value = false
+    void list.reload()
+  } catch (err) {
+    ui.notify('error', (err as Error).message)
+  } finally {
+    saving.value = false
+  }
+}
+</script>
+
+<template>
+  <div>
+    <PageHeader title="Branches" subtitle="Campuses under this school.">
+      <template #actions>
+        <UiButton variant="primary" @click="showCreate = true">New branch</UiButton>
+      </template>
+    </PageHeader>
+    <UiCard>
+      <UiTable
+        :columns="[
+          { key: 'name', label: 'Name' },
+          { key: 'code', label: 'Code' },
+          { key: 'town', label: 'Town' },
+          { key: 'status', label: 'Status' },
+        ]"
+        :rows="list.data.value ?? []"
+        :loading="list.loading.value"
+        empty-text="No branches yet."
+      >
+        <template #cell-status="{ value }">
+          <UiBadge :tone="value === 'active' ? 'green' : 'slate'">{{ value }}</UiBadge>
+        </template>
+      </UiTable>
+    </UiCard>
+    <UiModal v-if="showCreate" title="New branch" @close="showCreate = false">
+      <div class="grid gap-3 sm:grid-cols-2">
+        <UiInput label="Name" :model-value="form.name" required @update:model-value="form.name = $event" />
+        <UiInput label="Code" :model-value="form.code" required @update:model-value="form.code = $event" />
+        <UiInput label="County" :model-value="form.countyOrState" required @update:model-value="form.countyOrState = $event" />
+        <UiInput label="Town" :model-value="form.town" required @update:model-value="form.town = $event" />
+        <UiInput label="Address" :model-value="form.address" required @update:model-value="form.address = $event" />
+        <UiInput label="Email" :model-value="form.email" type="email" required @update:model-value="form.email = $event" />
+        <UiInput label="Phone" :model-value="form.phone" required @update:model-value="form.phone = $event" />
+      </div>
+      <template #footer>
+        <UiButton variant="ghost" @click="showCreate = false">Cancel</UiButton>
+        <UiButton variant="primary" :loading="saving" @click="create">Create branch</UiButton>
+      </template>
+    </UiModal>
+  </div>
+</template>

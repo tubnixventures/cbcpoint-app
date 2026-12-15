@@ -1,0 +1,48 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { academicsApi } from '@/api/modules/academics'
+import { useResource } from '@/composables/useResource'
+import PageHeader from '@/components/domain/PageHeader.vue'
+import StatCard from '@/components/domain/StatCard.vue'
+import UiCard from '@/components/ui/UiCard.vue'
+import UiTable from '@/components/ui/UiTable.vue'
+import UiAlert from '@/components/ui/UiAlert.vue'
+import UiSkeleton from '@/components/ui/UiSkeleton.vue'
+
+const structure = useResource(() => academicsApi.structure())
+
+const years = computed(() => asList(structure.data.value?.years))
+const terms = computed(() => asList(structure.data.value?.terms))
+const classes = computed(() => asList(structure.data.value?.classes))
+const subjects = computed(() => asList(structure.data.value?.subjects))
+
+function asList(v: unknown): Record<string, unknown>[] {
+  return Array.isArray(v) ? (v as Record<string, unknown>[]) : []
+}
+</script>
+
+<template>
+  <div>
+    <PageHeader title="Academics" subtitle="Years, terms, classes, streams, and subjects." />
+    <UiSkeleton v-if="structure.loading.value" :lines="5" />
+    <UiAlert v-else-if="structure.error.value" tone="error">{{ structure.error.value }}</UiAlert>
+    <div v-else class="space-y-4">
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Academic years" :value="years.length" />
+        <StatCard label="Terms" :value="terms.length" />
+        <StatCard label="Classes" :value="classes.length" />
+        <StatCard label="Subjects" :value="subjects.length" />
+      </div>
+      <div class="grid gap-4 lg:grid-cols-2">
+        <UiCard title="Classes">
+          <UiTable :columns="[{ key: 'name', label: 'Class' }, { key: 'gradeLevel', label: 'Grade' }]"
+            :rows="classes" empty-text="No classes yet." />
+        </UiCard>
+        <UiCard title="Subjects">
+          <UiTable :columns="[{ key: 'name', label: 'Subject' }, { key: 'code', label: 'Code' }]"
+            :rows="subjects" empty-text="No subjects yet." />
+        </UiCard>
+      </div>
+    </div>
+  </div>
+</template>

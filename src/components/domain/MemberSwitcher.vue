@@ -1,0 +1,38 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useAuthStore } from '@/stores/auth'
+import { useUiStore } from '@/stores/ui'
+
+const auth = useAuthStore()
+const ui = useUiStore()
+
+const currentId = computed(() => auth.context?.activeMembershipId ?? '')
+
+async function change(e: Event) {
+  const id = (e.target as HTMLSelectElement).value
+  if (!id || id === currentId.value) return
+  try {
+    await auth.switchPortal(id)
+    ui.notify('success', 'Portal switched')
+  } catch (err) {
+    ui.notify('error', (err as Error).message)
+  }
+}
+</script>
+
+<template>
+  <select
+    v-if="auth.memberships.length > 1"
+    :value="currentId"
+    class="input max-w-[220px] !py-1.5 text-sm"
+    aria-label="Switch school portal"
+    @change="change"
+  >
+    <option v-for="m in auth.memberships" :key="m.id" :value="m.id">
+      {{ m.institutionName ?? m.institutionId }} · {{ m.accountType }}
+    </option>
+  </select>
+  <span v-else class="truncate text-sm font-semibold text-slate-700">
+    {{ auth.memberships[0]?.institutionName ?? '' }}
+  </span>
+</template>

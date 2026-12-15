@@ -1,0 +1,76 @@
+<script setup lang="ts">
+import { reactive, ref } from 'vue'
+import { operationsApi } from '@/api/modules/operations'
+import { useResource } from '@/composables/useResource'
+import { useUiStore } from '@/stores/ui'
+import PageHeader from '@/components/domain/PageHeader.vue'
+import UiCard from '@/components/ui/UiCard.vue'
+import UiTable from '@/components/ui/UiTable.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiInput from '@/components/ui/UiInput.vue'
+import UiTextarea from '@/components/ui/UiTextarea.vue'
+import UiModal from '@/components/ui/UiModal.vue'
+
+const ui = useUiStore()
+const list = useResource(() => operationsApi.assignments())
+const showCreate = ref(false)
+const saving = ref(false)
+const form = reactive({ title: '', description: '', subjectId: '', classId: '', maxScore: 100, gradingCriteria: '', dueDate: '' })
+
+async function create() {
+  if (!form.title || !form.subjectId || !form.classId || !form.dueDate) {
+    ui.notify('error', 'Title, subject, class, and due date are required.')
+    return
+  }
+  saving.value = true
+  try {
+    await operationsApi.createAssignment({ ...form, maxScore: Number(form.maxScore) })
+    ui.notify('success', 'Assignment published')
+    showCreate.value = false
+    void list.reload()
+  } catch (err) {
+    ui.notify('error', (err as Error).message)
+  } finally {
+    saving.value = false
+  }
+}
+</script>
+
+<template>
+  <div>
+    <PageHeader title="Assignments" subtitle="Published classwork and homework.">
+      <template #actions>
+        <UiButton variant="primary" @click="showCreate = true">New assignment</UiButton>
+      </template>
+    </PageHeader>
+    <UiCard>
+      <UiTable
+        :columns="[
+          { key: 'title', label: 'Title' },
+          { key: 'dueDate', label: 'Due' },
+          { key: 'maxScore', label: 'Max score' },
+        ]"
+        :rows="list.data.value ?? []"
+        :loading="list.loading.value"
+        empty-text="No assignments yet."
+      />
+    </UiCard>
+    <UiModal v-if="showCreate" title="New assignment" @close="showCreate = false">
+      <div class="grid gap-3 sm:grid-cols-2">
+        <UiInput label="Title" :model-value="form.title" required @update:model-value="form.title = $event" />
+        <UiInput label="Due date" :model-value="form.dueDate" type="date" required @update:model-value="form.dueDate = $event" />
+        <UiInput label="Subject ID" :model-value="form.subjectId" required @update:model-value="form.subjectId = $event" />
+        <UiInput label="Class ID" :model-value="form.classId" required @update:model-value="form.classId = $event" />
+        <UiInput label="Max score" :model-value="form.maxScore" type="number" @update:model-value="form.maxScore = Number($event)" />
+        <UiInput label="Grading criteria" :model-value="form.gradingCriteria" @update:model-value="form.gradingCriteria = $event" />
+        <div class="sm:col-span-2">
+          <UiTextarea label="Description" :model-value="form.description" @update:model-value="form.description = $event" />
+        </div>
+      </div>
+      <template #footer>
+        <UiButton variant="ghost" @click="showCreate = false">Cancel</UiButton>
+        <UiButton variant="primary" :loading="saving" @click="create">Publish</UiButton>
+      </template>
+    </UiModal>
+  </div>
+</template>

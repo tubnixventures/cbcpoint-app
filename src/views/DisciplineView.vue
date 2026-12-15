@@ -1,0 +1,79 @@
+<script setup lang="ts">
+import { reactive, ref } from 'vue'
+import { peopleApi } from '@/api/modules/people'
+import { useResource } from '@/composables/useResource'
+import { useUiStore } from '@/stores/ui'
+import PageHeader from '@/components/domain/PageHeader.vue'
+import UiCard from '@/components/ui/UiCard.vue'
+import UiTable from '@/components/ui/UiTable.vue'
+import UiBadge from '@/components/ui/UiBadge.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiInput from '@/components/ui/UiInput.vue'
+import UiSelect from '@/components/ui/UiSelect.vue'
+import UiTextarea from '@/components/ui/UiTextarea.vue'
+import UiModal from '@/components/ui/UiModal.vue'
+
+const ui = useUiStore()
+const list = useResource(() => peopleApi.disciplineCases())
+const showOpen = ref(false)
+const saving = ref(false)
+const form = reactive({ subjectType: 'student', studentId: '', severity: 'minor', category: '', title: '', description: '' })
+
+async function openCase() {
+  if (!form.title || !form.description || (form.subjectType === 'student' && !form.studentId)) {
+    ui.notify('error', 'Title, description, and the subject are required.')
+    return
+  }
+  saving.value = true
+  try {
+    await peopleApi.openDisciplineCase({ ...form })
+    ui.notify('success', 'Discipline case opened')
+    showOpen.value = false
+    void list.reload()
+  } catch (err) {
+    ui.notify('error', (err as Error).message)
+  } finally {
+    saving.value = false
+  }
+}
+</script>
+
+<template>
+  <div>
+    <PageHeader title="Discipline" subtitle="Student and staff cases with full timelines.">
+      <template #actions>
+        <UiButton variant="primary" @click="showOpen = true">Open case</UiButton>
+      </template>
+    </PageHeader>
+    <UiCard>
+      <UiTable :columns="[{ key: 'title', label: 'Case' }, { key: 'severity', label: 'Severity' }, { key: 'status', label: 'Status' }]"
+        :rows="list.data.value ?? []" :loading="list.loading.value" empty-text="No discipline cases yet.">
+        <template #cell-severity="{ value }">
+          <UiBadge :tone="value === 'serious' ? 'red' : value === 'major' ? 'amber' : 'slate'">{{ value }}</UiBadge>
+        </template>
+      </UiTable>
+    </UiCard>
+    <UiModal v-if="showOpen" title="Open discipline case" @close="showOpen = false">
+      <div class="grid gap-3 sm:grid-cols-2">
+        <UiSelect label="Subject" :model-value="form.subjectType"
+          :options="[{ value: 'student', label: 'Student' }, { value: 'staff', label: 'Staff' }]"
+          @update:model-value="form.subjectType = $event" />
+        <UiInput label="Student ID" :model-value="form.studentId" @update:model-value="form.studentId = $event" />
+        <UiSelect label="Severity" :model-value="form.severity"
+          :options="['minor', 'major', 'serious'].map((v) => ({ value: v, label: v }))"
+          @update:model-value="form.severity = $event" />
+        <UiInput label="Category" :model-value="form.category" @update:model-value="form.category = $event" />
+        <div class="sm:col-span-2">
+          <UiInput label="Title" :model-value="form.title" required @update:model-value="form.title = $event" />
+        </div>
+        <div class="sm:col-span-2">
+          <UiTextarea label="Description" :model-value="form.description" required @update:model-value="form.description = $event" />
+        </div>
+      </div>
+      <template #footer>
+        <UiButton variant="ghost" @click="showOpen = false">Cancel</UiButton>
+        <UiButton variant="primary" :loading="saving" @click="openCase">Open case</UiButton>
+      </template>
+    </UiModal>
+  </div>
+</template>

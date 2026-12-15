@@ -1,0 +1,74 @@
+<script setup lang="ts">
+import { reactive, ref } from 'vue'
+import { campusApi } from '@/api/modules/campus'
+import { institutionsApi } from '@/api/modules/institutions'
+import { useResource } from '@/composables/useResource'
+import { useUiStore } from '@/stores/ui'
+import PageHeader from '@/components/domain/PageHeader.vue'
+import UiCard from '@/components/ui/UiCard.vue'
+import UiTable from '@/components/ui/UiTable.vue'
+import UiTabs from '@/components/ui/UiTabs.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiInput from '@/components/ui/UiInput.vue'
+import UiModal from '@/components/ui/UiModal.vue'
+
+const ui = useUiStore()
+const tab = ref('consents')
+const consents = useResource(() => campusApi.consents())
+const pickups = useResource(() => campusApi.pickups())
+const showLink = ref(false)
+const saving = ref(false)
+const form = reactive({ email: '', fullName: '', phone: '', studentIds: '' })
+
+async function link() {
+  const studentIds = form.studentIds.split(',').map((s) => s.trim()).filter(Boolean)
+  if (!form.email || !form.fullName || studentIds.length === 0) {
+    ui.notify('error', 'Email, name, and at least one student ID are required.')
+    return
+  }
+  saving.value = true
+  try {
+    await institutionsApi.onboardGuardian({ email: form.email, fullName: form.fullName, phone: form.phone || undefined, studentIds })
+    ui.notify('success', 'Guardian linked')
+    showLink.value = false
+  } catch (err) {
+    ui.notify('error', (err as Error).message)
+  } finally {
+    saving.value = false
+  }
+}
+</script>
+
+<template>
+  <div>
+    <PageHeader title="Guardians" subtitle="Consent slips, pickups, and linked parent accounts.">
+      <template #actions>
+        <UiButton variant="primary" @click="showLink = true">Link guardian</UiButton>
+      </template>
+    </PageHeader>
+    <UiTabs v-model="tab" :tabs="[{ id: 'consents', label: 'Consents' }, { id: 'pickups', label: 'Pickups' }]" />
+    <div class="mt-4">
+      <UiCard v-if="tab === 'consents'">
+        <UiTable :columns="[{ key: 'title', label: 'Form' }, { key: 'category', label: 'Category' }, { key: 'status', label: 'Status' }]"
+          :rows="consents.data.value ?? []" :loading="consents.loading.value" empty-text="No consent forms yet." />
+      </UiCard>
+      <UiCard v-else>
+        <UiTable :columns="[{ key: 'fullName', label: 'Delegate' }, { key: 'relationship', label: 'Relation' }, { key: 'phone', label: 'Phone' }]"
+          :rows="pickups.data.value ?? []" :loading="pickups.loading.value" empty-text="No pickup delegates yet." />
+      </UiCard>
+    </div>
+    <UiModal v-if="showLink" title="Link guardian" @close="showLink = false">
+      <div class="grid gap-3">
+        <UiInput label="Full name" :model-value="form.fullName" required @update:model-value="form.fullName = $event" />
+        <UiInput label="Email" :model-value="form.email" type="email" required @update:model-value="form.email = $event" />
+        <UiInput label="Phone (optional)" :model-value="form.phone" @update:model-value="form.phone = $event" />
+        <UiInput label="Student IDs (comma-separated)" :model-value="form.studentIds" required
+          @update:model-value="form.studentIds = $event" />
+      </div>
+      <template #footer>
+        <UiButton variant="ghost" @click="showLink = false">Cancel</UiButton>
+        <UiButton variant="primary" :loading="saving" @click="link">Link</UiButton>
+      </template>
+    </UiModal>
+  </div>
+</template>

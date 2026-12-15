@@ -1,0 +1,200 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { mailApi, type MailFolder, type MailMessage } from '@/api/modules/mail'
+import { useAuthStore } from '@/stores/auth'
+import { useUiStore } from '@/stores/ui'
+import PageHeader from '@/components/domain/PageHeader.vue'
+import MailComposer from '@/components/domain/MailComposer.vue'
+import ConfirmModal from '@/components/domain/ConfirmModal.vue'
+import UiCard from '@/components/ui/UiCard.vue'
+import UiBadge from '@/components/ui/UiBadge.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiTabs from '@/components/ui/UiTabs.vue'
+import UiModal from '@/components/ui/UiModal.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
+import UiAlert from '@/components/ui/UiAlert.vue'
+
+const route = useRoute()
+const auth = useAuthStore()
+const ui = useUiStore()
+const mailboxId = String(route.params.mailboxId)
+const iid = () => auth.context?.activeInstitutionId ?? ''
+
+const folder = ref<MailFolder>('inbox')
+const items = ref<MailMessage[]>([])
+const loading = ref(false)
+const error = ref<string | null>(null)
+const selected = ref<Set<string>>(new Set())
+const reader = ref<MailMessage | null>(null)
+const composer = reactive<{ open: boolean; initial?: Record<string, string> }>({ open: false })
+const confirm = reactive({ open: false, title: '', message: '', confirmLabel: 'Delete', action: '' })
+
+async function load() {
+  loading.value = true
+  error.value = null
+  selected.value = new Set()
+  try {
+    if (folder.value === 'drafts') {
+      const res = await mailApi.drafts(mailboxId, iid())
+      items.value = res.items ?? []
+    } else {
+      const res = await mailApi.messages(mailboxId, { folder: folder.value, institutionId: iid(), limit: 50 })
+      items.value = res.items ?? []
+    }
+  } catch (err) {
+    error.value = (err as Error).message
+  } finally {
+    loading.value = false
+  }
+}
+
+const mailboxAddress = ref('')
+
+onMounted(async () => {
+  try {
+    const box = await mailApi.getMailbox(mailboxId, iid())
+    mailboxAddress.value = String(box.address ?? '')
+  } catch {
+    mailboxAddress.value = ''
+  }
+  void load()
+})
+watch(folder, load)
+
+function setFolder(v: string) {
+  folder.value = v as MailFolder
+}
+
+function toggle(id: string) {
+  const next = new Set(selected.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  selected.value = next
+}
+
+async function open(id: string) {
+  try {
+    const msg = await mailApi.getMessage(id, iid())
+    reader.value = msg
+    if (!msg.isRead) {
+      await mailApi.setRead(id, iid(), true).catch(() => {})
+      const row = items.value.find((m) => m.id === id)
+      if (row) row.isRead = true
+    }
+  } catch (err) {
+    ui.notify('error', (err as Error).message)
+  }
+}
+
+async function runBulk(action: string, ids: string[]) {
+  try {
+    const res = await mailApi.bulk({ institutionId: iid(), mailboxId, messageIds: ids, action })
+    ui.notify(res.failed ? 'info' : 'success', `${res.succeeded} of ${res.processed} updated${res.failed ? `, ${res.failed} failed` : ''}`)
+    reader.value = null
+    void load()
+  } catch (err) {
+    ui.notify('error', (err as Error).message)
+  }
+}
+
+function askBulk(action: string) {
+  const ids = Array.from(selected.value)
+  if (!ids.length) return
+  if (action !== 'delete_permanent') void runBulk(action, ids)
+  else {
+    confirm.title = 'Delete forever?'
+    confirm.message = `${ids.length} message${ids.length > 1 ? 's' : ''} will be permanently deleted. This cannot be undone.`
+    confirm.confirmLabel = 'Delete forever'
+    confirm.action = 'delete_permanent'
+    confirm.open = true
+  }
+}
+
+function askEmptyTrash() {
+  if (!items.value.length) return
+  confirm.title = 'Empty trash?'
+  confirm.message = `All ${items.value.length} messages in trash will be permanently deleted.`
+  confirm.confirmLabel = 'Empty trash'
+  confirm.action = 'empty_trash'
+  confirm.open = true
+}
+
+function onConfirm() {
+  confirm.open = false
+  if (confirm.action === 'empty_trash') void runBulk('delete_permanent', items.value.map((m) => m.id))
+  else void runBulk(confirm.action, Array.from(selected.value))
+}
+
+function replyPrefill(forward: boolean) {
+  if (!reader.value) return
+  const m = reader.value
+  composer.initial = forward
+    ? { subject: `Fwd: ${m.subject}`, text: `\n\n--- Forwarded ---\n${m.text ?? m.snippet ?? ''}` }
+    : { to: m.from, subject: `Re: ${m.subject}`, text: '', inReplyTo: m.id }
+  reader.value = null
+  composer.open = true
+}
+</script>
+
+<template>
+  <div>
+    <PageHeader title="Mailbox" :subtitle="`Trash is kept for 30 days, then permanently deleted.`">
+      <template #actions>
+        <UiButton variant="primary" @click="composer.open = true; composer.initial = {}">Compose</UiButton>
+      </template>
+    </PageHeader>
+    <UiTabs :model-value="folder" :tabs="[
+      { id: 'inbox', label: 'Inbox' },
+      { id: 'sent', label: 'Sent' },
+      { id: 'drafts', label: 'Drafts' },
+      { id: 'archive', label: 'Archived' },
+      { id: 'trash', label: 'Trash' },
+    ]" @update:model-value="setFolder" />
+    <UiAlert v-if="error" tone="error" class="mt-4">{{ error }}</UiAlert>
+    <UiCard v-else class="mt-4">
+      <div v-if="selected.size" class="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-2">
+        <span class="text-sm font-semibold">{{ selected.size }} selected</span>
+        <UiButton variant="ghost" @click="askBulk('trash')">Trash</UiButton>
+        <UiButton variant="ghost" @click="askBulk('archive')">Archive</UiButton>
+        <UiButton v-if="folder === 'trash'" variant="ghost" @click="askBulk('restore')">Restore</UiButton>
+        <UiButton variant="ghost" @click="askBulk('mark_read')">Mark read</UiButton>
+        <UiButton variant="ghost" @click="askBulk('delete_permanent')">Delete forever</UiButton>
+      </div>
+      <div v-else-if="folder === 'trash' && items.length" class="mb-3">
+        <UiButton variant="secondary" @click="askEmptyTrash">Empty trash</UiButton>
+      </div>
+      <p v-if="loading" class="py-8 text-center text-sm text-slate-400">Loading…</p>
+      <UiEmpty v-else-if="!items.length" title="Nothing here" hint="This folder is empty." />
+      <ul v-else class="divide-y divide-slate-100">
+        <li v-for="m in items" :key="m.id" class="flex cursor-pointer items-start gap-3 py-3 hover:bg-slate-50" @click="open(m.id)">
+          <input type="checkbox" :checked="selected.has(m.id)" class="mt-1" aria-label="Select message"
+            @click.stop="toggle(m.id)" />
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <span v-if="!m.isRead" class="h-2 w-2 shrink-0 rounded-full bg-brand-600" />
+              <p class="truncate text-sm font-semibold">{{ m.from }}</p>
+              <UiBadge v-if="folder === 'trash' && m.trashedAt" tone="slate">auto-deletes {{ m.trashedAt.slice(0, 10) }}</UiBadge>
+            </div>
+            <p class="truncate text-sm">{{ m.subject }}</p>
+            <p class="truncate text-xs text-slate-400">{{ m.snippet }}</p>
+          </div>
+        </li>
+      </ul>
+    </UiCard>
+    <UiModal v-if="reader" :title="reader.subject" @close="reader = null">
+      <p class="text-xs text-slate-500">From {{ reader.from }} · To {{ reader.to.join(', ') }}</p>
+      <p class="mt-3 whitespace-pre-wrap text-sm">{{ reader.text ?? reader.snippet }}</p>
+      <template #footer>
+        <UiButton variant="ghost" @click="replyPrefill(false)">Reply</UiButton>
+        <UiButton variant="ghost" @click="replyPrefill(true)">Forward</UiButton>
+        <UiButton v-if="folder === 'trash'" variant="secondary" @click="reader && runBulk('restore', [reader.id])">Restore</UiButton>
+        <UiButton v-else variant="danger" @click="reader && runBulk('trash', [reader.id])">Trash</UiButton>
+      </template>
+    </UiModal>
+    <MailComposer v-if="composer.open" :mailbox-id="mailboxId" :from="mailboxAddress"
+      :initial="composer.initial" @close="composer.open = false" @sent="load" />
+    <ConfirmModal v-if="confirm.open" :title="confirm.title" :message="confirm.message"
+      :confirm-label="confirm.confirmLabel" danger @close="confirm.open = false" @confirm="onConfirm" />
+  </div>
+</template>
