@@ -29,7 +29,7 @@ const errorSchema = z.object({
 })
 
 export function domainsBaseUrl(): string {
-  return (import.meta.env.VITE_DOMAINS_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') ?? ''
+  return (import.meta.env.VITE_DOMAINS_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') || (import.meta.env.DEV ? '' : 'https://cbcpoint-infrastructure-api.tubnixventures.workers.dev')
 }
 
 export interface DomainsRequestOptions {
@@ -57,7 +57,7 @@ export async function domainsFetch<T = unknown>(path: string, opts: DomainsReque
   }
   let res: Response
   try {
-    res = await fetch(url.pathname + url.search, {
+    res = await fetch(url.toString(), {
       method,
       headers,
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),

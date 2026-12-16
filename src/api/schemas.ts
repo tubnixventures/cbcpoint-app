@@ -18,6 +18,7 @@ export const registerSchema = z
     role: z.enum(signupRoles).default('institution'),
     dateOfBirth: z.string().optional().or(z.literal('')),
     gender: z.string().optional().or(z.literal('')),
+    termsAccepted: z.boolean().refine((accepted) => accepted, 'You must agree to the Terms and Conditions to create an account'),
   })
   .superRefine((data, ctx) => {
     if (data.role === 'parent' && !data.phone) {

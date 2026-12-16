@@ -42,7 +42,7 @@ export function onUnauthorized(fn: () => void) {
 }
 
 export function apiBaseUrl(): string {
-  return (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') ?? ''
+  return (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') || (import.meta.env.DEV ? '' : 'https://cbcpoint.tubnixventures.workers.dev')
 }
 
 export interface ApiRequestOptions {
@@ -79,7 +79,7 @@ export async function apiFetch<T = unknown>(path: string, opts: ApiRequestOption
   }
   let res: Response
   try {
-    res = await fetch(url.pathname + url.search, {
+    res = await fetch(url.toString(), {
       method,
       headers,
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),

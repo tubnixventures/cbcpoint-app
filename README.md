@@ -17,6 +17,9 @@ npm run build          # production build
 
 Full platform (four terminals, same `JWT_SECRET`, same Firestore project):
 
+Production API: `https://cbcpoint.tubnixventures.workers.dev` (the app's
+`VITE_API_BASE_URL`; replace this build-time URL when the custom domain is ready).
+
 | # | Service | Command | Port |
 | --- | --- | --- | --- |
 | 1 | Core backend `cbcpoint` | `npx wrangler dev` (or `npm run dev`) | :8787 |

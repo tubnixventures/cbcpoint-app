@@ -48,6 +48,10 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/', redirect: '/dashboard' },
+    { path: '/about', name: 'about', component: () => import('@/views/CompanyPageView.vue'), meta: { publicPage: 'about' } },
+    { path: '/privacy', name: 'privacy', component: () => import('@/views/CompanyPageView.vue'), meta: { publicPage: 'privacy' } },
+    { path: '/terms', name: 'terms', component: () => import('@/views/CompanyPageView.vue'), meta: { publicPage: 'terms' } },
+    { path: '/leadership', name: 'leadership', component: () => import('@/views/CompanyPageView.vue'), meta: { publicPage: 'leadership' } },
     {
       path: '/',
       component: () => import('@/components/layout/AuthLayout.vue'),

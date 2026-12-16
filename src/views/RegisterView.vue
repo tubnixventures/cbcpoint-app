@@ -35,6 +35,7 @@ const { values, errors, submitting, submit } = useForm(registerSchema, {
   role: 'institution',
   dateOfBirth: '',
   gender: '',
+  termsAccepted: false,
 })
 
 const nextStep = computed(() => nextSteps[String(values.role)] ?? '')
@@ -44,7 +45,7 @@ async function register() {
   try {
     const res = await submit(async (data) => {
       const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== '' && v !== undefined))
-      return authApi.register(clean)
+      return authApi.register({ ...clean, termsVersion: 'v1-2026-12-16' })
     })
     if (!res) return
     if (res.onboardingToken) sessionStorage.setItem('cbcpoint.onboarding', res.onboardingToken)
@@ -98,6 +99,20 @@ async function register() {
       </div>
       <UiAlert tone="info">{{ nextStep }}</UiAlert>
       <p class="text-xs text-slate-400">Teachers and staff don't sign up here — your school administrator creates staff accounts.</p>
+      <div>
+        <label class="flex items-start gap-2 text-sm text-slate-600">
+          <input
+            type="checkbox"
+            class="mt-1 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+            :checked="Boolean(values.termsAccepted)"
+            :aria-invalid="Boolean(errors.termsAccepted)"
+            required
+            @change="values.termsAccepted = ($event.target as HTMLInputElement).checked"
+          />
+          <span>I agree to the <RouterLink to="/terms" target="_blank" class="font-semibold text-brand-600 underline">Terms and Conditions</RouterLink> and acknowledge the <RouterLink to="/privacy" target="_blank" class="font-semibold text-brand-600 underline">Privacy Policy</RouterLink>.</span>
+        </label>
+        <p v-if="errors.termsAccepted" class="mt-1 text-xs text-red-600" role="alert">{{ errors.termsAccepted }}</p>
+      </div>
       <UiButton type="submit" variant="primary" :loading="submitting" class="w-full">Create account</UiButton>
     </form>
     <p class="mt-4 text-center text-sm text-slate-500">

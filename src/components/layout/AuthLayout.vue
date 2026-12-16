@@ -11,7 +11,7 @@
       </div>
       <p class="text-sm text-brand-200">Kenya CBC · 2-6-3-3-3 · TVET & University ready</p>
     </div>
-    <div class="flex flex-1 items-center justify-center px-4 py-10 sm:px-8">
+    <div class="flex flex-1 flex-col items-center justify-center px-4 py-10 sm:px-8">
       <div class="w-full max-w-md">
         <div class="mb-6 flex items-center gap-2 lg:hidden">
           <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-sm font-black text-white">CB</span>
@@ -19,6 +19,13 @@
         </div>
         <RouterView />
       </div>
+      <footer class="mt-8 flex max-w-md flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-slate-500">
+        <RouterLink to="/about" class="hover:text-brand-700 hover:underline">About</RouterLink>
+        <RouterLink to="/leadership" class="hover:text-brand-700 hover:underline">Leadership</RouterLink>
+        <RouterLink to="/privacy" class="hover:text-brand-700 hover:underline">Privacy</RouterLink>
+        <RouterLink to="/terms" class="hover:text-brand-700 hover:underline">Terms</RouterLink>
+        <span class="basis-full text-center">CBCPoint is powered by Pansoft Technologies · Kenya</span>
+      </footer>
     </div>
   </div>
 </template>
