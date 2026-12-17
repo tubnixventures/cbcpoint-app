@@ -29,7 +29,7 @@ const errorSchema = z.object({
 })
 
 export function domainsBaseUrl(): string {
-  return (import.meta.env.VITE_DOMAINS_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') || (import.meta.env.DEV ? '' : 'https://cbcpoint-infrastructure-api.tubnixventures.workers.dev')
+  return (import.meta.env.VITE_DOMAINS_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') || (import.meta.env.DEV ? '' : 'https://cbcpoint-domains.tubnixventures.workers.dev')
 }
 
 export interface DomainsRequestOptions {

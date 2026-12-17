@@ -1,4 +1,4 @@
-import { ApiError, apiFetch } from '../client'
+import { apiFetch } from '../client'
 
 /** Staff, guardians, pastoral, discipline, communications, notifications, library. */
 export const peopleApi = {
@@ -23,23 +23,13 @@ export const peopleApi = {
     apiFetch<Record<string, unknown>>(`/v1/notifications/${id}/read`, { method: 'PATCH' }),
   conversations: () => apiFetch<Record<string, unknown>[]>('/v1/communications/conversations'),
   libraryResources: () => apiFetch<Record<string, unknown>[]>('/v1/library/resources'),
-  linkBootstrap: async (body: Record<string, unknown>, token: string) => {
-    const res = await fetch('/v1/guardian-links/bootstrap', {
+  linkBootstrap: (body: Record<string, unknown>, token: string) =>
+    apiFetch<Record<string, unknown>>('/v1/guardian-links/bootstrap', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify(body),
-    })
-    const json = (await res.json().catch(() => null)) as {
-      success?: boolean
-      message?: string
-      data?: Record<string, unknown>
-      error?: { code?: string }
-    } | null
-    if (!res.ok || !json?.success) {
-      throw new ApiError(res.status, json?.error?.code ?? 'HTTP_ERROR', json?.message ?? 'Link request failed')
-    }
-    return json.data as Record<string, unknown>
-  },
+      body,
+      token,
+      noAuthRedirect: true,
+    }),
   linkRequest: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/guardians/link-requests', { method: 'POST', body }),
   linkRequests: (direction: 'incoming' | 'outgoing') =>

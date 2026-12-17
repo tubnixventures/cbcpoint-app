@@ -1,26 +1,16 @@
-import { ApiError, apiFetch } from '../client'
+import { apiFetch } from '../client'
 
 export const institutionsApi = {
   onboard: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/institutions/onboard', { method: 'POST', body }),
   /** Pre-login school setup using the registration onboarding token. */
-  onboardWithToken: async (body: Record<string, unknown>, token: string) => {
-    const res = await fetch('/v1/institutions/onboard', {
+  onboardWithToken: (body: Record<string, unknown>, token: string) =>
+    apiFetch<Record<string, unknown>>('/v1/institutions/onboard', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify(body),
-    })
-    const json = (await res.json().catch(() => null)) as {
-      success?: boolean
-      message?: string
-      data?: Record<string, unknown>
-      error?: { code?: string }
-    } | null
-    if (!res.ok || !json?.success) {
-      throw new ApiError(res.status, json?.error?.code ?? 'HTTP_ERROR', json?.message ?? 'School setup failed')
-    }
-    return json.data as Record<string, unknown>
-  },
+      body,
+      token,
+      noAuthRedirect: true,
+    }),
   current: () => apiFetch<Record<string, unknown>>('/v1/institutions/current'),
   updateConfig: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/institutions/current/config', { method: 'PATCH', body }),

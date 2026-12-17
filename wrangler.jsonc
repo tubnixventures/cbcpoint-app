@@ -9,4 +9,7 @@
   "observability": {
     "enabled": true
   }
+  // No "vars" or secrets are required: this worker only serves the built SPA
+  // assets. Build-time API URLs (VITE_API_BASE_URL, VITE_DOMAINS_API_BASE_URL)
+  // come from the build environment — see .env.example. Do not add secrets here.
 }

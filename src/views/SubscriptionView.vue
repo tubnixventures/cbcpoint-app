@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { academicsApi } from '@/api/modules/academics'
 import { subscriptionsApi, type LearnerSubscriptionStatus } from '@/api/modules/subscriptions'
@@ -9,9 +9,11 @@ import { useUiStore } from '@/stores/ui'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
-import UiSelect from '@/components/ui/UiSelect.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
+
+const PENDING_STUDENT_KEY = 'cbcpoint.subStudent'
+const PENDING_AMOUNT_KEY = 'cbcpoint.subAmount'
 
 const route = useRoute()
 const router = useRouter()
@@ -35,30 +37,66 @@ const children = useResource<Record<string, unknown>[]>(async () => {
 })
 
 const paying = ref(false)
-const form = reactive({ amount: 0, method: 'mpesa', reference: '' })
+const finalizing = ref(false)
+const form = reactive({ amount: 0 })
 const seeded = ref(false)
 
 const totalDue = computed(() => status.data.value?.totalDue ?? 0)
 const currency = computed(() => status.data.value?.currency ?? 'KES')
 
-async function pay() {
-  if (!(form.amount > 0)) {
+/** Step 1: start a Paystack checkout, then hand the payer to Paystack. */
+async function startPaystackCheckout() {
+  const amount = Number(form.amount || totalDue.value)
+  if (!(amount > 0)) {
     ui.notify('error', 'Enter an amount greater than zero.')
     return
   }
-  if (form.reference.trim().length < 3) {
-    ui.notify('error', 'Enter the payment reference (e.g. M-Pesa code).')
+  if (amount - totalDue.value > 0.01) {
+    ui.notify('error', 'Amount exceeds the outstanding balance.')
     return
   }
   paying.value = true
   try {
-    const res = await subscriptionsApi.pay(
-      { studentId: studentId.value, amount: Number(form.amount), method: form.method, reference: form.reference.trim() },
+    if (studentId.value) sessionStorage.setItem(PENDING_STUDENT_KEY, studentId.value)
+    else sessionStorage.removeItem(PENDING_STUDENT_KEY)
+    sessionStorage.setItem(PENDING_AMOUNT_KEY, String(amount))
+    const init = await subscriptionsApi.initializePaystack(
+      { studentId: studentId.value, amount },
       token.value ?? undefined,
     )
+    if (!init.authorizationUrl) {
+      ui.notify('error', 'Paystack checkout is not available right now.')
+      return
+    }
+    window.location.href = init.authorizationUrl
+  } catch (err) {
+    ui.notify('error', (err as Error).message)
+  } finally {
+    paying.value = false
+  }
+}
+
+/** Step 2: Paystack redirected back — verify the reference and credit the ledger. */
+async function finalizePaystackReturn(reference: string) {
+  finalizing.value = true
+  try {
+    await status.reload()
+    const pendingStudent = sessionStorage.getItem(PENDING_STUDENT_KEY) ?? undefined
+    const pendingAmount = Number(sessionStorage.getItem(PENDING_AMOUNT_KEY) ?? totalDue.value)
+    const amount = pendingAmount > 0 ? pendingAmount : totalDue.value
+    const res = await subscriptionsApi.pay(
+      {
+        studentId: studentId.value ?? pendingStudent,
+        amount,
+        method: 'paystack',
+        reference,
+      },
+      token.value ?? undefined,
+    )
+    sessionStorage.removeItem(PENDING_STUDENT_KEY)
+    sessionStorage.removeItem(PENDING_AMOUNT_KEY)
     const n = (res.payment.allocations as unknown[]).length
     ui.notify('success', n > 0 ? `Payment applied to ${n} month(s).` : 'Payment recorded.')
-    form.reference = ''
     await status.reload()
     if (!auth.isAuthenticated && status.data.value?.canLogin) {
       ui.notify('success', 'Subscription active — you can sign in now.')
@@ -67,9 +105,17 @@ async function pay() {
   } catch (err) {
     ui.notify('error', (err as Error).message)
   } finally {
-    paying.value = false
+    finalizing.value = false
+    void router.replace({ name: 'subscription', query: studentId.value ? { studentId: studentId.value } : {} })
   }
 }
+
+onMounted(() => {
+  const reference = (route.query.reference as string | undefined) ?? (route.query.trxref as string | undefined)
+  if (reference && hasToken.value) {
+    void finalizePaystackReturn(reference)
+  }
+})
 
 watch(totalDue, (due) => {
   if (!seeded.value && due > 0) {
@@ -79,7 +125,6 @@ watch(totalDue, (due) => {
 })
 watch(studentId, () => {
   seeded.value = false
-  form.reference = ''
   void status.reload()
   void children.reload()
 })
@@ -89,7 +134,7 @@ watch(studentId, () => {
   <div class="mx-auto w-full max-w-2xl space-y-4">
     <div>
       <h1 class="text-xl font-bold sm:text-2xl">Learner subscription</h1>
-      <p class="mt-1 text-sm text-slate-500">Monthly access fee. Arrears clear oldest-first. Parents pay nothing.</p>
+      <p class="mt-1 text-sm text-slate-500">Monthly access fee, collected securely via Paystack. Arrears clear oldest-first.</p>
     </div>
     <UiAlert v-if="!hasToken" tone="error">
       Sign in to view this subscription.
@@ -139,20 +184,22 @@ watch(studentId, () => {
         </ul>
       </UiCard>
       <UiCard title="Make a payment">
+        <UiAlert v-if="finalizing" tone="info" class="mb-3">Confirming your Paystack payment…</UiAlert>
         <div class="grid gap-3 sm:grid-cols-2">
           <UiInput label="Amount" :model-value="form.amount" type="number" required
             @update:model-value="form.amount = Number($event)" />
-          <UiSelect label="Method" :model-value="form.method"
-            :options="['mpesa', 'bank', 'cash', 'paystack'].map((m) => ({ value: m, label: m.toUpperCase() }))"
-            @update:model-value="form.method = $event" />
+          <div class="flex items-end pb-1 text-sm text-slate-500">
+            <span>Paid via <strong class="text-slate-700">Paystack</strong> (card, bank, or mobile money).</span>
+          </div>
         </div>
-        <div class="mt-3">
-          <UiInput label="Payment reference" :model-value="form.reference" placeholder="e.g. M-Pesa confirmation code"
-            required @update:model-value="form.reference = $event" />
-        </div>
-        <UiButton variant="primary" class="mt-4 w-full" :loading="paying || status.loading.value" @click="pay">
-          Pay {{ form.amount || totalDue }} {{ currency }}
+        <UiButton variant="primary" class="mt-4 w-full" :loading="paying || finalizing || status.loading.value"
+          @click="startPaystackCheckout">
+          Pay {{ form.amount || totalDue }} {{ currency }} with Paystack
         </UiButton>
+        <p class="mt-3 text-xs leading-5 text-slate-400">
+          You will be redirected to Paystack to complete payment, then returned here automatically.
+          Your subscription is credited only after Paystack confirms the payment.
+        </p>
       </UiCard>
     </template>
   </div>

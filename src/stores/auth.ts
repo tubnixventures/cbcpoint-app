@@ -101,22 +101,6 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function seedDemo(): Promise<void> {
-    busy.value = true
-    error.value = null
-    try {
-      await authApi.sandboxBootstrap()
-    } catch (err) {
-      const msg = (err as Error).message
-      error.value = msg.includes('403') || msg.includes('disabled') || msg.includes('Sandbox')
-        ? 'Demo mode needs a development backend with sandbox bootstrap enabled.'
-        : msg
-      throw new Error(error.value)
-    } finally {
-      busy.value = false
-    }
-  }
-
   async function switchPortal(membershipId: string): Promise<void> {
     const res = await authApi.switchPortal(membershipId)
     if (res.accessToken) persist(res.accessToken, res.refreshToken ?? refreshToken.value)
@@ -188,7 +172,6 @@ export const useAuthStore = defineStore('auth', () => {
     portal,
     can,
     login,
-    seedDemo,
     logout,
     refresh,
     fetchMe,

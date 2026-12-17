@@ -39,26 +39,6 @@ async function login() {
   ui.notify('success', 'Welcome back')
   void router.push(String(route.query.redirect ?? '/dashboard'))
 }
-
-const demoAccounts = [
-  { email: 'amina.wanjiku@cbcpoint.co.ke', label: 'School staff' },
-  { email: 'david.kamau@cbcpoint.co.ke', label: 'Parent' },
-]
-
-function fillDemo(email: string) {
-  useStaffId.value = false
-  values.email = email
-  values.password = 'Demo1234!'
-}
-
-async function seed() {
-  try {
-    await auth.seedDemo()
-    ui.notify('success', 'Demo data ready. Pick an account below, then sign in.')
-  } catch {
-    /* message already in auth.error */
-  }
-}
 </script>
 
 <template>
@@ -97,23 +77,5 @@ async function seed() {
     <p class="mt-4 text-center text-sm text-slate-500">
       New here? <RouterLink to="/register" class="font-semibold text-brand-600 hover:underline">Create an account</RouterLink>
     </p>
-  </UiCard>
-  <UiCard title="Demo logins" subtitle="Password for both: Demo1234!" class="mt-4">
-    <div class="space-y-2">
-      <button
-        v-for="d in demoAccounts"
-        :key="d.email"
-        type="button"
-        class="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left text-sm hover:bg-slate-100"
-        @click="fillDemo(d.email)"
-      >
-        <span class="truncate font-mono text-xs text-slate-700">{{ d.email }}</span>
-        <span class="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">{{ d.label }}</span>
-      </button>
-    </div>
-    <div class="mt-3">
-      <UiButton variant="secondary" :loading="auth.busy" class="w-full" @click="seed">Seed demo data</UiButton>
-    </div>
-    <p class="mt-3 text-xs text-slate-400">Tap an account to fill the form, then Sign in. Needs a dev backend with sandbox enabled.</p>
   </UiCard>
 </template>

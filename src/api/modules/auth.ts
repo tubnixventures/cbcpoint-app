@@ -49,11 +49,12 @@ export const authApi = {
     }),
   logout: () => apiFetch('/v1/auth/logout', { method: 'POST' }),
   verifyEmail: (code: string, onboardingToken: string) =>
-    fetch('/v1/auth/verify-email', {
+    apiFetch('/v1/auth/verify-email', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${onboardingToken}` },
-      body: JSON.stringify({ code }),
-    }).then((r) => r.json()),
+      body: { code },
+      token: onboardingToken,
+      noAuthRedirect: true,
+    }),
   requestPasswordReset: (email: string) =>
     apiFetch('/v1/auth/password-reset/request', { method: 'POST', body: { email }, auth: false, noAuthRedirect: true }),
   confirmPasswordReset: (body: Record<string, unknown>) =>
@@ -84,9 +85,4 @@ export const authApi = {
   avatarDownloadUrl: () =>
     apiFetch<{ file: Record<string, unknown>; download: { url: string } }>('/v1/identity/me/avatar/download-url'),
   avatarRemove: () => apiFetch('/v1/identity/me/avatar', { method: 'DELETE' }),
-  sandboxBootstrap: () =>
-    apiFetch<SessionTokens & { sampleParentSession?: SessionTokens } & Record<string, unknown>>(
-      '/v1/sandbox/bootstrap',
-      { method: 'POST', auth: false, noAuthRedirect: true },
-    ),
 }
