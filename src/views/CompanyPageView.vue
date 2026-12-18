@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import AppLogo from '@/components/ui/AppLogo.vue'
 
 type PageSection = { title: string; paragraphs?: string[]; bullets?: string[] }
 type PageStat = { value: string; label: string }
@@ -185,7 +186,7 @@ function sectionId(title: string): string {
     <header class="sticky top-0 z-20 w-full max-w-full overflow-x-clip border-b border-slate-200/80 bg-white/90 backdrop-blur">
       <div class="mx-auto flex w-full min-w-0 max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <RouterLink to="/login" class="flex items-center gap-2.5">
-          <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-800 text-sm font-black text-white shadow-sm">CB</span>
+          <AppLogo :size="36" />
           <span class="leading-tight">
             <span class="block text-base font-bold tracking-tight text-slate-900">CBCPoint</span>
             <span class="block text-[11px] font-medium text-slate-500">School community platform</span>
@@ -348,7 +349,7 @@ function sectionId(title: string): string {
       <div class="mx-auto grid w-full min-w-0 max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr]">
         <div>
           <div class="flex items-center gap-2.5">
-            <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-800 text-sm font-black text-white">CB</span>
+            <AppLogo :size="36" />
             <span class="text-base font-bold tracking-tight">CBCPoint</span>
           </div>
           <p class="mt-3 max-w-sm text-sm leading-6 text-slate-500">

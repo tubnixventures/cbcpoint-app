@@ -1,6 +1,7 @@
 import { nanoid } from 'nanoid'
 import { z } from 'zod'
 import { ApiError } from './client'
+import { outboxAdd } from '@/pwa/outbox'
 
 let tokenGetter: () => string | null = () => null
 let unauthorizedHandler: () => void = () => {}
@@ -38,6 +39,10 @@ export interface DomainsRequestOptions {
   body?: unknown
   auth?: boolean
   noAuthRedirect?: boolean
+  /** Queue for offline replay when the network fails (default true for authed mutations). */
+  queueable?: boolean
+  /** Human label shown in the pending-sync list. */
+  queueLabel?: string
 }
 
 export async function domainsFetch<T = unknown>(path: string, opts: DomainsRequestOptions = {}): Promise<T> {
@@ -63,6 +68,22 @@ export async function domainsFetch<T = unknown>(path: string, opts: DomainsReque
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
     })
   } catch {
+    const queueable = opts.queueable ?? (method !== 'GET' && opts.auth !== false)
+    if (queueable && method !== 'GET') {
+      try {
+        await outboxAdd({
+          method: method as 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+          url: url.toString(),
+          body: opts.body,
+          idempotencyKey: nanoid(24),
+          label: opts.queueLabel ?? `${method} ${url.pathname}`,
+        })
+        window.dispatchEvent(new CustomEvent('cbcpoint:outbox-changed'))
+      } catch {
+        /* fall through to the network error */
+      }
+      throw new ApiError(0, 'OFFLINE_QUEUED', 'Saved offline — it will sync when you are back online.')
+    }
     throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach the email service. Check your connection.')
   }
   if (res.status === 401 && opts.auth !== false && !opts.noAuthRedirect) {

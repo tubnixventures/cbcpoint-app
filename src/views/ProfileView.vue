@@ -55,6 +55,7 @@ const saving = ref(false)
 const pwMsg = ref<string | null>(null)
 const revokeId = ref<string | null>(null)
 const sessions = useResource(() => authApi.sessions())
+const schools = useResource(() => authApi.institutionHistory())
 
 async function saveProfile() {
   for (const k of Object.keys(locErrors)) delete locErrors[k]
@@ -200,6 +201,42 @@ async function revokeConfirmed() {
             <UiInput label="New password" :model-value="pw.newPassword" type="password"
               @update:model-value="pw.newPassword = $event" />
             <div><UiButton variant="secondary" @click="changePassword">Update password</UiButton></div>
+          </div>
+        </UiCard>
+        <UiCard title="My schools" subtitle="Current enrolments plus every school you remain an alumnus of.">
+          <div v-if="schools.loading.value" class="py-4 text-center text-sm text-slate-400">Loading schools…</div>
+          <div v-else-if="schools.error.value" class="py-2">
+            <UiAlert tone="error">{{ schools.error.value }}</UiAlert>
+          </div>
+          <div v-else class="space-y-4">
+            <div>
+              <p class="text-xs font-bold uppercase tracking-widest text-slate-400">Current</p>
+              <ul v-if="(schools.data.value?.current ?? []).length" class="mt-2 space-y-2">
+                <li v-for="s in schools.data.value?.current ?? []" :key="String(s.membershipId)"
+                  class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
+                  <strong>{{ String(s.institutionName) }}</strong>
+                  <span class="text-slate-500"> · {{ String(s.accountType) }}</span>
+                  <span v-if="s.className" class="block text-xs text-slate-500">
+                    {{ String(s.className) }}<span v-if="s.level"> · {{ String(s.level) }}</span>
+                  </span>
+                </li>
+              </ul>
+              <p v-else class="mt-2 text-sm text-slate-400">No active school link.</p>
+            </div>
+            <div>
+              <p class="text-xs font-bold uppercase tracking-widest text-slate-400">Previous schools (alumni)</p>
+              <ul v-if="(schools.data.value?.previous ?? []).length" class="mt-2 space-y-2">
+                <li v-for="s in schools.data.value?.previous ?? []" :key="String(s.institutionId)"
+                  class="rounded-xl border border-slate-200 p-3 text-sm">
+                  <strong>{{ String(s.institutionName) }}</strong>
+                  <span class="text-slate-500"> · {{ String(s.reason) }} {{ String(s.exitedAt ?? '').slice(0, 10) }}</span>
+                  <span v-if="s.className" class="block text-xs text-slate-500">
+                    Last sat in {{ String(s.className) }}<span v-if="s.level"> · {{ String(s.level) }}</span>
+                  </span>
+                </li>
+              </ul>
+              <p v-else class="mt-2 text-sm text-slate-400">No previous schools yet.</p>
+            </div>
           </div>
         </UiCard>
         <UiCard title="Signed-in devices" subtitle="Revoke any session you do not recognise.">

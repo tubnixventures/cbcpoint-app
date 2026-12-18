@@ -13,12 +13,12 @@ const router = useRouter()
 const ui = useUiStore()
 const token = sessionStorage.getItem('cbcpoint.onboarding') ?? ''
 const saving = ref(false)
-const form = reactive({ studentId: '', birthCertificateNumber: '', relationship: 'guardian' })
+const form = reactive({ studentId: '', email: '', birthCertificateNumber: '', relationship: 'guardian' })
 
 async function link() {
-  const idVal = form.birthCertificateNumber.trim() || form.studentId.trim()
+  const idVal = form.birthCertificateNumber.trim() || form.studentId.trim() || form.email.trim()
   if (idVal.length < 4) {
-    ui.notify('error', 'Enter the learner birth certificate number or student ID.')
+    ui.notify('error', 'Enter the learner email, birth certificate number, or student ID.')
     return
   }
   saving.value = true
@@ -40,6 +40,7 @@ async function link() {
         peopleApi.linkBootstrap(
           {
             ...(form.studentId.trim() ? { studentId: form.studentId.trim() } : {}),
+            ...(form.email.trim() ? { email: form.email.trim() } : {}),
             ...(form.birthCertificateNumber.trim() ? { birthCertificateNumber: form.birthCertificateNumber.trim() } : {}),
             relationship: form.relationship,
           },
@@ -58,13 +59,15 @@ function skipToLogin() {
 </script>
 
 <template>
-  <UiCard title="Link your first learner" subtitle="Use their birth certificate number or student ID, or create them after signing in.">
+  <UiCard title="Link your first learner" subtitle="Use their email, birth certificate number, or student ID — or create them after signing in.">
     <UiAlert v-if="!token" tone="error" class="mb-4">
       Your setup session expired. Please register again.
       <RouterLink to="/register" class="font-semibold underline">Back to registration</RouterLink>
     </UiAlert>
     <div v-else class="grid gap-3">
-      <UiInput label="Birth certificate number" :model-value="form.birthCertificateNumber" placeholder="BC12345678"
+      <UiInput label="Learner email" :model-value="form.email" type="email" placeholder="learner@example.com"
+        @update:model-value="form.email = $event" />
+      <UiInput label="Or birth certificate number" :model-value="form.birthCertificateNumber" placeholder="BC12345678"
         @update:model-value="form.birthCertificateNumber = $event" />
       <UiInput label="Or learner student ID" :model-value="form.studentId" placeholder="std_…"
         @update:model-value="form.studentId = $event" />

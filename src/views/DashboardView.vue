@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
+import { calendarApi } from '@/api/modules/calendar'
 import { useAuthStore } from '@/stores/auth'
 import { useInstitutionStore } from '@/stores/institution'
+import { useResource } from '@/composables/useResource'
 import PageHeader from '@/components/domain/PageHeader.vue'
 import StatCard from '@/components/domain/StatCard.vue'
 import PaymentReadinessCards from '@/components/domain/PaymentReadinessCards.vue'
@@ -23,6 +25,18 @@ onMounted(() => {
 })
 
 const readyCount = computed(() => readiness.value.filter((r) => r.ready).length)
+const upcoming = useResource(async () => {
+  if (!auth.hasInstitution || !inst.hasModule('calendar')) return []
+  try {
+    return await calendarApi.upcoming(5)
+  } catch {
+    return []
+  }
+})
+
+onMounted(() => {
+  void inst.fetchModules().then(() => void upcoming.reload())
+})
 
 const shortcuts = computed(() => {
   if (!auth.hasInstitution) {
@@ -47,13 +61,14 @@ const shortcuts = computed(() => {
   }
   const all = [
     { to: '/students', label: 'Students', perm: 'students.read' },
-    { to: '/finance', label: 'Finance', perm: 'finance.read' },
-    { to: '/payments', label: 'Payments', perm: 'payments.record' },
+    { to: '/finance', label: 'Finance', perm: 'finance.read', feature: 'fees' },
+    { to: '/payments', label: 'Payments', perm: 'payments.record', feature: 'fees' },
     { to: '/attendance', label: 'Attendance', perm: 'attendance.read' },
+    { to: '/calendar', label: 'Calendar', perm: 'calendar.read', feature: 'calendar' },
     { to: '/results', label: 'Results', perm: '' },
     { to: '/staff', label: 'Staff', perm: 'staff.read' },
   ]
-  return all.filter((s) => !s.perm || auth.can(s.perm))
+  return all.filter((s) => (!s.perm || auth.can(s.perm)) && (!s.feature || inst.hasModule(s.feature)))
 })
 </script>
 
@@ -93,6 +108,20 @@ const shortcuts = computed(() => {
       </div>
 
       <PaymentReadinessCards v-if="auth.hasInstitution" :readiness="readiness" />
+      <UiCard v-if="auth.hasInstitution && inst.hasModule('calendar') && (upcoming.data.value ?? []).length"
+        title="Coming up" subtitle="Next on the school calendar.">
+        <ul class="divide-y divide-slate-100">
+          <li v-for="ev in upcoming.data.value ?? []" :key="ev.id" class="flex items-center justify-between gap-3 py-2 text-sm">
+            <span class="min-w-0 truncate"><strong>{{ ev.title }}</strong>
+              <span class="text-slate-400"> · {{ ev.eventType }}</span>
+            </span>
+            <span class="shrink-0 text-xs tabular-nums text-slate-500">{{ ev.startsAt.slice(0, 10) }}</span>
+          </li>
+        </ul>
+        <RouterLink to="/calendar" class="mt-2 inline-block text-sm font-semibold text-brand-600 hover:underline">
+          Open calendar →
+        </RouterLink>
+      </UiCard>
       <UiCard title="Shortcuts" subtitle="Jump to the tools you use most.">
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           <RouterLink v-for="s in shortcuts" :key="s.to" :to="s.to"

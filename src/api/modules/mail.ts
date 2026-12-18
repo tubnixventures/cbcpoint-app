@@ -17,6 +17,24 @@ export interface MailMessage {
   createdAt: string
 }
 
+export interface MailMessageList {
+  items: MailMessage[]
+  total?: number
+}
+
+/** The email API returns raw arrays; normalize to `{ items }` for the views. */
+function toMessageList(data: unknown): MailMessageList {
+  if (Array.isArray(data)) return { items: data as MailMessage[], total: data.length }
+  const items = (data as { items?: unknown } | null)?.items
+  return { items: Array.isArray(items) ? (items as MailMessage[]) : [], total: (data as { total?: number } | null)?.total }
+}
+
+/** Single-message reads return `{ message, attachments }`; unwrap the message. */
+function toMessage(data: unknown): MailMessage {
+  const inner = (data as { message?: unknown } | null)?.message
+  return ((inner ?? data) as MailMessage) ?? ({} as MailMessage)
+}
+
 export const mailApi = {
   domains: (institutionId: string) =>
     domainsFetch<Record<string, unknown>[]>('/api/v1/email/domains', { query: { institutionId } }),
@@ -24,22 +42,28 @@ export const mailApi = {
     domainsFetch<Record<string, unknown>[]>('/api/v1/email/mailboxes', { query: { institutionId, ...query } }),
   auditMailboxes: (institutionId: string, query?: Record<string, string | number | undefined>) =>
     domainsFetch<Record<string, unknown>[]>('/api/v1/email/audit/mailboxes', { query: { institutionId, ...query } }),
-  auditMessages: (institutionId: string, query?: Record<string, string | number | undefined>) =>
-    domainsFetch<{ items: MailMessage[]; total?: number }>('/api/v1/email/audit/messages', {
-      query: { institutionId, ...query },
-    }),
+  auditMessages: async (institutionId: string, query?: Record<string, string | number | undefined>) =>
+    toMessageList(
+      await domainsFetch<unknown>('/api/v1/email/audit/messages', { query: { institutionId, ...query } }),
+    ),
   getMailbox: (mailboxId: string, institutionId: string) =>
     domainsFetch<Record<string, unknown>>(`/api/v1/email/mailboxes/${mailboxId}`, { query: { institutionId } }),
   createMailbox: (body: Record<string, unknown>) =>
     domainsFetch<Record<string, unknown>>('/api/v1/email/mailboxes', { method: 'POST', body }),
-  messages: (mailboxId: string, query: Record<string, string | number | undefined>) =>
-    domainsFetch<{ items: MailMessage[]; total?: number }>(`/api/v1/email/mailboxes/${mailboxId}/messages`, { query }),
-  drafts: (mailboxId: string, institutionId: string, query?: Record<string, string | number | undefined>) =>
-    domainsFetch<{ items: MailMessage[] }>(`/api/v1/email/mailboxes/${mailboxId}/drafts`, {
-      query: { institutionId, ...query },
-    }),
-  getMessage: (messageId: string, institutionId: string, query?: Record<string, string | number | undefined>) =>
-    domainsFetch<MailMessage>(`/api/v1/email/messages/${messageId}`, { query: { institutionId, ...query } }),
+  messages: async (mailboxId: string, query: Record<string, string | number | undefined>) =>
+    toMessageList(
+      await domainsFetch<unknown>(`/api/v1/email/mailboxes/${mailboxId}/messages`, { query }),
+    ),
+  drafts: async (mailboxId: string, institutionId: string, query?: Record<string, string | number | undefined>) =>
+    toMessageList(
+      await domainsFetch<unknown>(`/api/v1/email/mailboxes/${mailboxId}/drafts`, {
+        query: { institutionId, ...query },
+      }),
+    ),
+  getMessage: async (messageId: string, institutionId: string, query?: Record<string, string | number | undefined>) =>
+    toMessage(
+      await domainsFetch<unknown>(`/api/v1/email/messages/${messageId}`, { query: { institutionId, ...query } }),
+    ),
   send: (body: Record<string, unknown>) =>
     domainsFetch<Record<string, unknown>>('/api/v1/email/send', { method: 'POST', body }),
   saveDraft: (body: Record<string, unknown>) =>

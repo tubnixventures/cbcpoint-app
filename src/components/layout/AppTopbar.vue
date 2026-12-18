@@ -3,7 +3,9 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import UiAvatar from '@/components/ui/UiAvatar.vue'
+import AppLogo from '@/components/ui/AppLogo.vue'
 import MemberSwitcher from '@/components/domain/MemberSwitcher.vue'
+import PwaStatus from '@/components/domain/PwaStatus.vue'
 
 const auth = useAuthStore()
 const ui = useUiStore()
@@ -27,8 +29,12 @@ async function logout() {
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
         </svg>
       </button>
+      <RouterLink to="/dashboard" class="flex shrink-0 items-center gap-2 lg:hidden" aria-label="CBCPoint home">
+        <AppLogo :size="28" />
+      </RouterLink>
       <MemberSwitcher />
       <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+        <PwaStatus />
         <RouterLink to="/notifications" class="btn-ghost relative px-2 py-1.5" aria-label="Notifications">
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <path

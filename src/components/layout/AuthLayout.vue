@@ -1,8 +1,12 @@
+<script setup lang="ts">
+import AppLogo from '@/components/ui/AppLogo.vue'
+</script>
+
 <template>
   <div class="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-slate-100 lg:flex-row">
     <div class="hidden flex-1 flex-col justify-between bg-brand-800 p-10 text-white lg:flex">
       <div class="flex items-center gap-2.5">
-        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white font-display text-sm font-black text-brand-700">CB</span>
+        <AppLogo :size="40" />
         <span class="font-display text-lg font-bold tracking-tight">CBCPoint</span>
       </div>
       <div>
@@ -14,7 +18,7 @@
     <div class="flex w-full min-w-0 max-w-full flex-1 flex-col items-center justify-center overflow-x-clip px-4 py-8 sm:px-8 sm:py-10">
       <div class="w-full min-w-0 max-w-md">
         <div class="mb-6 flex items-center gap-2.5 lg:hidden">
-          <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 font-display text-sm font-black text-white">CB</span>
+          <AppLogo :size="36" />
           <span class="font-display text-base font-bold tracking-tight text-slate-900">CBCPoint</span>
         </div>
         <div class="w-full min-w-0 max-w-full">

@@ -88,4 +88,9 @@ export const authApi = {
   avatarDownloadUrl: () =>
     apiFetch<{ file: Record<string, unknown>; download: { url: string } }>('/v1/identity/me/avatar/download-url'),
   avatarRemove: () => apiFetch('/v1/identity/me/avatar', { method: 'DELETE' }),
+  institutionHistory: () =>
+    apiFetch<{
+      current: Array<Record<string, unknown>>
+      previous: Array<Record<string, unknown>>
+    }>('/v1/identity/institutions/history'),
 }

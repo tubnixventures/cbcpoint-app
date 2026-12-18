@@ -3,7 +3,12 @@ import { apiFetch } from '../client'
 /** Attendance, assignments, examinations, results, certificates, transfers. */
 export const operationsApi = {
   markAttendance: (body: Record<string, unknown>) =>
-    apiFetch<Record<string, unknown>>('/v1/attendance/mark', { method: 'POST', body }),
+    apiFetch<Record<string, unknown>>('/v1/attendance/mark', {
+      method: 'POST',
+      body,
+      idempotencyKey: typeof body.clientBatchId === 'string' ? body.clientBatchId : true,
+      queueLabel: 'Class register',
+    }),
   attendance: (query?: Record<string, string>) =>
     apiFetch<Record<string, unknown>[]>('/v1/attendance', { query }),
   assignments: (query?: Record<string, string>) =>

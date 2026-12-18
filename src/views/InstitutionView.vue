@@ -4,6 +4,7 @@ import { useForm } from '@/composables/useForm'
 import { onboardInstitutionSchema } from '@/api/schemas'
 import { institutionsApi } from '@/api/modules/institutions'
 import { useAuthStore } from '@/stores/auth'
+import { useInstitutionStore } from '@/stores/institution'
 import { cell } from '@/composables/useResource'
 import { useUiStore } from '@/stores/ui'
 import PageHeader from '@/components/domain/PageHeader.vue'
@@ -18,6 +19,36 @@ import UiTable from '@/components/ui/UiTable.vue'
 
 const auth = useAuthStore()
 const ui = useUiStore()
+const inst = useInstitutionStore()
+
+const modulesSaving = ref(false)
+const enabledSet = ref<Set<string>>(new Set())
+
+async function loadModules() {
+  if (!auth.hasInstitution || !auth.can('institution.manage')) return
+  await inst.fetchModules(true)
+  enabledSet.value = new Set(inst.enabledModules ?? inst.moduleCatalog.map((m) => m.key))
+}
+
+function toggleModule(key: string, on: boolean) {
+  const next = new Set(enabledSet.value)
+  if (on) next.add(key)
+  else next.delete(key)
+  enabledSet.value = next
+}
+
+async function saveModules() {
+  modulesSaving.value = true
+  try {
+    await institutionsApi.updateConfig({ enabledModules: Array.from(enabledSet.value) })
+    await inst.fetchModules(true)
+    ui.notify('success', 'School services updated. Navigation follows the enabled services.')
+  } catch (err) {
+    ui.notify('error', (err as Error).message)
+  } finally {
+    modulesSaving.value = false
+  }
+}
 
 const currentData = ref<Record<string, unknown> | null>(null)
 const currentLoading = ref(false)
@@ -81,6 +112,7 @@ function resetSearch() {
 onMounted(() => {
   void loadCurrent()
   void runSearch()
+  void loadModules()
 })
 
 const { values, errors, submitting, submit } = useForm(onboardInstitutionSchema, {
@@ -147,6 +179,25 @@ function formatLocation(row: Record<string, unknown>): string {
         <div><dt class="text-slate-400">Town</dt><dd class="font-medium">{{ cell(location, 'town') }}</dd></div>
         <div><dt class="text-slate-400">Subscription</dt><dd class="font-medium">{{ cell(currentData, 'subscriptionTier') }}</dd></div>
       </dl>
+    </UiCard>
+
+    <UiCard v-if="auth.can('institution.manage') && auth.hasInstitution" title="School services"
+      subtitle="Switch service modules on or off. Navigation, routes, and dashboards follow these switches.">
+      <UiSkeleton v-if="!inst.moduleCatalog.length" :lines="4" />
+      <div v-else class="grid gap-2 sm:grid-cols-2">
+        <label v-for="m in inst.moduleCatalog" :key="m.key"
+          class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm transition hover:border-brand-300">
+          <input type="checkbox" class="mt-1" :checked="enabledSet.has(m.key)"
+            @change="toggleModule(m.key, ($event.target as HTMLInputElement).checked)" />
+          <span>
+            <strong class="block text-slate-900">{{ m.label }}</strong>
+            <span class="text-slate-500">{{ m.description }}</span>
+          </span>
+        </label>
+      </div>
+      <div class="mt-4">
+        <UiButton variant="primary" :loading="modulesSaving" @click="saveModules">Save services</UiButton>
+      </div>
     </UiCard>
 
     <UiCard title="Search institutions" subtitle="Filter by keyword, category, verification status, region, county, constituency, and ward.">

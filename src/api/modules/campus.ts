@@ -34,6 +34,20 @@ export const campusApi = {
     apiFetch<Record<string, unknown>[]>('/v1/inventory/items', { query }),
   clubs: (query?: Record<string, string>) =>
     apiFetch<Record<string, unknown>[]>('/v1/cocurricular/clubs', { query }),
+  clubEvents: (query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>[]>('/v1/cocurricular/events', { query }),
+  createClubEvent: (body: Record<string, unknown>) =>
+    apiFetch<Record<string, unknown>>('/v1/cocurricular/events', { method: 'POST', body }),
+  updateClubEvent: (eventId: string, body: Record<string, unknown>) =>
+    apiFetch<Record<string, unknown>>(`/v1/cocurricular/events/${eventId}`, { method: 'PATCH', body }),
+  deleteClubEvent: (eventId: string) =>
+    apiFetch<Record<string, unknown>>(`/v1/cocurricular/events/${eventId}`, { method: 'DELETE' }),
+  elections: (query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>[]>('/v1/cocurricular/elections', { query }),
+  election: (electionId: string) =>
+    apiFetch<Record<string, unknown>>(`/v1/cocurricular/elections/${electionId}`),
+  vote: (electionId: string, body: Record<string, unknown>) =>
+    apiFetch<Record<string, unknown>>(`/v1/cocurricular/elections/${electionId}/vote`, { method: 'POST', body }),
   examCampaigns: (query?: Record<string, string>) =>
     apiFetch<Record<string, unknown>[]>('/v1/exam-cards/campaigns', { query }),
   vaultDocuments: (query?: Record<string, string>) =>

@@ -28,6 +28,8 @@ export const academicsApi = {
     apiFetch<Record<string, unknown>>(`/v1/academics/students/${studentId}`, { method: 'PATCH', body }),
   studentHistory: (studentId: string, query?: Record<string, string>) =>
     apiFetch<Record<string, unknown>>(`/v1/academics/students/${studentId}/history`, { query }),
+  studentTransitions: (studentId: string) =>
+    apiFetch<Record<string, unknown>>(`/v1/academics/students/${studentId}/transitions`),
   progressionPreview: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/academics/progression/preview', { method: 'POST', body }),
   progressionExecute: (body: Record<string, unknown>) =>

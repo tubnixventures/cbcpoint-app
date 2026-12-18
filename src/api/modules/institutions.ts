@@ -36,6 +36,15 @@ export const institutionsApi = {
   paymentSettings: () => apiFetch<Record<string, unknown>>('/v1/institutions/current/payment-settings'),
   updatePaymentSettings: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/institutions/current/payment-settings', { method: 'PUT', body }),
+  modulesCatalog: () =>
+    apiFetch<{ modules: Array<{ key: string; label: string; description: string }>; enabledModules: string[] }>(
+      '/v1/institutions/modules/catalog',
+    ),
+  delinkMembership: (membershipId: string, body: Record<string, unknown>) =>
+    apiFetch<Record<string, unknown>>(`/v1/institutions/current/memberships/${membershipId}/delink`, {
+      method: 'POST',
+      body,
+    }),
   onboardGuardian: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/institutions/current/guardians', { method: 'POST', body }),
 }
