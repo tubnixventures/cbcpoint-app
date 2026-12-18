@@ -16,10 +16,10 @@ async function logout() {
 </script>
 
 <template>
-  <header class="sticky top-0 z-20 border-b border-slate-200/90 bg-white/95 backdrop-blur">
-    <div class="mx-auto flex h-14 w-full min-w-0 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
+  <header class="sticky top-0 z-20 w-full max-w-full overflow-x-clip border-b border-slate-200/90 bg-white/95 backdrop-blur">
+    <div class="mx-auto flex h-14 w-full min-w-0 max-w-7xl items-center gap-2.5 px-4 sm:gap-3 sm:px-6 lg:px-8">
       <button
-        class="btn-ghost -ml-2 shrink-0 px-2 py-1.5 lg:hidden"
+        class="btn-ghost shrink-0 p-1.5 lg:hidden"
         aria-label="Open menu"
         @click="ui.toggleSidebar(true)"
       >

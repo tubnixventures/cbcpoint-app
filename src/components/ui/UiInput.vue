@@ -15,7 +15,7 @@ const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>()
 </script>
 
 <template>
-  <label class="block min-w-0">
+  <label class="block w-full min-w-0 max-w-full">
     <span v-if="label" class="mb-1 block text-sm font-medium text-slate-700">
       {{ label }} <span v-if="required" class="text-red-500">*</span>
     </span>

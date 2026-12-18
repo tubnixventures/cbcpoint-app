@@ -1,11 +1,32 @@
 <script setup lang="ts">
+import { onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { lockBodyScroll } from '@/composables/useScrollLock'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 
 const auth = useAuthStore()
 const ui = useUiStore()
 const router = useRouter()
+
+let unlockSidebarScroll: (() => void) | null = null
+
+watch(
+  () => ui.sidebarOpen,
+  (isOpen) => {
+    if (isOpen && !unlockSidebarScroll) {
+      unlockSidebarScroll = lockBodyScroll()
+    } else if (!isOpen && unlockSidebarScroll) {
+      unlockSidebarScroll()
+      unlockSidebarScroll = null
+    }
+  },
+)
+
+onUnmounted(() => {
+  unlockSidebarScroll?.()
+  unlockSidebarScroll = null
+})
 
 async function logout() {
   ui.toggleSidebar(false)
@@ -119,19 +140,19 @@ function visible(items: NavItem[]): NavItem[] {
   <div>
     <div
       v-if="ui.sidebarOpen"
-      class="fixed inset-0 z-30 bg-slate-900/40 lg:hidden"
+      class="fixed inset-0 z-30 bg-slate-900/40 touch-none lg:hidden"
       @click="ui.toggleSidebar(false)"
     />
     <aside
-      class="fixed inset-y-0 left-0 z-40 flex w-64 max-w-[85vw] flex-col border-r border-slate-200 bg-white transition-transform lg:translate-x-0 lg:pointer-events-auto"
-      :class="ui.sidebarOpen ? 'translate-x-0 pointer-events-auto' : '-translate-x-full pointer-events-none'"
+      class="fixed inset-y-0 left-0 z-40 flex w-64 max-w-[85vw] flex-col border-r border-slate-200 bg-white transition-transform lg:visible lg:translate-x-0 lg:pointer-events-auto"
+      :class="ui.sidebarOpen ? 'visible translate-x-0 pointer-events-auto' : 'invisible -translate-x-full pointer-events-none'"
       aria-label="Primary navigation"
     >
       <div class="flex h-14 items-center gap-2.5 border-b border-slate-200/80 px-5">
         <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 font-display text-xs font-extrabold tracking-tight text-white">CB</span>
         <span class="font-display text-base font-bold tracking-tight text-slate-900">CBCPoint</span>
       </div>
-      <nav class="flex-1 overflow-y-auto px-3 py-4">
+      <nav class="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-3 py-4">
         <template v-for="g in groups" :key="g.label">
           <div v-if="visible(g.items).length" class="mb-5">
             <p class="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{{ g.label }}</p>

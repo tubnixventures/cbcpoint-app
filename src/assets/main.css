@@ -17,24 +17,39 @@
 }
 
 @layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
   html {
     -webkit-text-size-adjust: 100%;
     width: 100%;
     max-width: 100%;
+    overflow-x: hidden;
     overflow-x: clip;
     overscroll-behavior-x: none;
+    touch-action: pan-y pinch-zoom;
   }
   body {
     @apply bg-slate-50 text-slate-900 antialiased;
     font-family: var(--font-sans);
+    position: relative;
     width: 100%;
     max-width: 100%;
+    overflow-x: hidden;
     overflow-x: clip;
     overscroll-behavior-x: none;
+    touch-action: pan-y pinch-zoom;
+  }
+  html.cbc-modal-open,
+  body.cbc-modal-open {
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+    touch-action: none !important;
   }
   #app {
     width: 100%;
     max-width: 100%;
+    min-width: 0;
     overflow-x: clip;
   }
   .grid {
@@ -55,7 +70,12 @@
 
 @layer components {
   .input {
-    @apply w-full min-w-0 max-w-full rounded-lg border border-slate-300/90 bg-white px-3 py-2 text-base text-slate-900 shadow-xs transition duration-150 placeholder:text-slate-400 hover:border-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 sm:text-sm;
+    @apply block w-full min-w-0 max-w-full rounded-lg border border-slate-300/90 bg-white px-3 py-2 text-base text-slate-900 shadow-xs transition duration-150 placeholder:text-slate-400 hover:border-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 sm:text-sm;
+  }
+  select.input {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .btn {
     @apply inline-flex max-w-full shrink-0 items-center justify-center gap-2 rounded-lg px-4 py-2 text-center text-sm font-semibold transition duration-150 ease-out active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:whitespace-nowrap;
@@ -75,8 +95,13 @@
   .card {
     @apply w-full min-w-0 max-w-full overflow-x-clip rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-6;
   }
+  .scroll-x-strip {
+    touch-action: pan-x pan-y;
+    overscroll-behavior-x: contain;
+  }
   .table-wrap {
     @apply w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-lg border border-slate-200/90;
+    touch-action: pan-x pan-y;
   }
   .th {
     @apply whitespace-nowrap border-b border-slate-200 bg-slate-50/90 px-3.5 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500;

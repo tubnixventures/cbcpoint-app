@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onUnmounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
+import { lockBodyScroll } from '@/composables/useScrollLock'
 import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -10,6 +11,26 @@ const ui = useUiStore()
 const auth = useAuthStore()
 const router = useRouter()
 const { activity } = storeToRefs(ui)
+
+let unlock: (() => void) | null = null
+
+watch(
+  () => activity.value.open,
+  (isOpen) => {
+    if (isOpen && !unlock) {
+      unlock = lockBodyScroll()
+    } else if (!isOpen && unlock) {
+      unlock()
+      unlock = null
+    }
+  },
+  { immediate: true },
+)
+
+onUnmounted(() => {
+  unlock?.()
+  unlock = null
+})
 
 const isBusy = computed(
   () =>
@@ -62,21 +83,21 @@ function goToDashboard() {
   <Teleport to="body">
     <div
       v-if="activity.open"
-      class="fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-6"
+      class="fixed inset-0 z-[70] flex w-full max-w-[100vw] items-end justify-center overflow-hidden overscroll-none p-0 touch-none sm:items-center sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="cbc-activity-title"
     >
       <div
-        class="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px] transition-opacity"
+        class="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px] touch-none transition-opacity"
         @click="!isBusy && ui.closeActivity()"
       />
       <div
-        class="animate-pop-in relative w-full max-w-md overflow-hidden rounded-t-2xl border border-slate-200 bg-white p-6 shadow-xl sm:rounded-2xl"
+        class="animate-pop-in relative w-full min-w-0 max-w-full max-h-[90dvh] overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y rounded-t-2xl border border-slate-200 bg-white p-6 shadow-xl sm:max-w-md sm:rounded-2xl"
       >
-        <div class="flex flex-col items-center text-center">
+        <div class="flex min-w-0 max-w-full flex-col items-center text-center">
           <!-- Animated State Emblem -->
-          <div class="relative mb-4 flex h-16 w-16 items-center justify-center">
+          <div class="relative mb-4 flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden">
             <!-- Loading / Verifying Spinner -->
             <template v-if="activity.stage === 'loading' || activity.stage === 'verifying'">
               <div class="absolute inset-0 rounded-full bg-brand-50" />
@@ -121,17 +142,17 @@ function goToDashboard() {
           </div>
 
           <!-- Exact Event Name -->
-          <p class="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          <p class="max-w-full break-words font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             {{ activity.eventName }}
           </p>
 
-          <h2 id="cbc-activity-title" class="mt-1.5 text-lg font-bold text-slate-900">
+          <h2 id="cbc-activity-title" class="mt-1.5 max-w-full break-words text-lg font-bold text-slate-900">
             {{ activity.title }}
           </h2>
-          <p class="mt-1.5 max-w-sm break-words text-sm leading-6 text-slate-600">
+          <p class="mt-1.5 max-w-full break-words text-sm leading-6 text-slate-600 sm:max-w-sm">
             {{ activity.message }}
           </p>
-          <p v-if="activity.detail" class="mt-2 font-mono text-xs text-slate-500">
+          <p v-if="activity.detail" class="mt-2 max-w-full break-all font-mono text-xs text-slate-500">
             {{ activity.detail }}
           </p>
 

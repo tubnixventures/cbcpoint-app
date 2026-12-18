@@ -510,8 +510,8 @@ async function confirmDeleteLink() {
     </UiModal>
 
     <UiModal v-if="otpView" title="Share this code" @close="otpView = null">
-      <p class="text-center font-mono text-3xl font-black tracking-widest">{{ otpView }}</p>
-      <p class="mt-2 text-center text-sm text-slate-500">Only share it with your real parent or guardian.</p>
+      <p class="max-w-full break-all text-center font-mono text-3xl font-black tracking-widest">{{ otpView }}</p>
+      <p class="mt-2 break-words text-center text-sm text-slate-500">Only share it with your real parent or guardian.</p>
     </UiModal>
 
     <ConfirmModal

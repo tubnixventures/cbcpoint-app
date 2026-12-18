@@ -181,9 +181,9 @@ function sectionId(title: string): string {
 </script>
 
 <template>
-  <div class="min-h-screen overflow-x-clip bg-slate-50 text-slate-900">
-    <header class="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur">
-      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+  <div class="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 text-slate-900">
+    <header class="sticky top-0 z-20 w-full max-w-full overflow-x-clip border-b border-slate-200/80 bg-white/90 backdrop-blur">
+      <div class="mx-auto flex w-full min-w-0 max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <RouterLink to="/login" class="flex items-center gap-2.5">
           <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-800 text-sm font-black text-white shadow-sm">CB</span>
           <span class="leading-tight">
@@ -219,7 +219,7 @@ function sectionId(title: string): string {
       </div>
     </header>
 
-    <main>
+    <main class="w-full max-w-full overflow-x-clip">
       <!-- Hero -->
       <div class="border-b border-slate-200 bg-gradient-to-b from-brand-900 via-brand-800 to-brand-700 text-white">
         <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
@@ -344,8 +344,8 @@ function sectionId(title: string): string {
       </div>
     </main>
 
-    <footer class="border-t border-slate-200 bg-white">
-      <div class="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr]">
+    <footer class="w-full max-w-full overflow-x-clip border-t border-slate-200 bg-white">
+      <div class="mx-auto grid w-full min-w-0 max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr]">
         <div>
           <div class="flex items-center gap-2.5">
             <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-800 text-sm font-black text-white">CB</span>
