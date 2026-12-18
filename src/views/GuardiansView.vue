@@ -5,6 +5,7 @@ import { institutionsApi } from '@/api/modules/institutions'
 import { useResource } from '@/composables/useResource'
 import { useUiStore } from '@/stores/ui'
 import PageHeader from '@/components/domain/PageHeader.vue'
+import SearchBar from '@/components/domain/SearchBar.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiTable from '@/components/ui/UiTable.vue'
 import UiTabs from '@/components/ui/UiTabs.vue'
@@ -14,11 +15,17 @@ import UiModal from '@/components/ui/UiModal.vue'
 
 const ui = useUiStore()
 const tab = ref('consents')
-const consents = useResource(() => campusApi.consents())
-const pickups = useResource(() => campusApi.pickups())
+const q = ref('')
+const consents = useResource(() => campusApi.consents(q.value ? { q: q.value } : undefined))
+const pickups = useResource(() => campusApi.pickups(q.value ? { q: q.value } : undefined))
 const showLink = ref(false)
 const saving = ref(false)
 const form = reactive({ email: '', fullName: '', phone: '', studentIds: '' })
+
+function reloadAll() {
+  void consents.reload()
+  void pickups.reload()
+}
 
 async function link() {
   const studentIds = form.studentIds.split(',').map((s) => s.trim()).filter(Boolean)
@@ -40,14 +47,19 @@ async function link() {
 </script>
 
 <template>
-  <div>
+  <div class="space-y-4">
     <PageHeader title="Guardians" subtitle="Consent slips, pickups, and linked parent accounts.">
       <template #actions>
         <UiButton variant="primary" @click="showLink = true">Link guardian</UiButton>
       </template>
     </PageHeader>
-    <UiTabs v-model="tab" :tabs="[{ id: 'consents', label: 'Consents' }, { id: 'pickups', label: 'Pickups' }]" />
-    <div class="mt-4">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <UiTabs v-model="tab" :tabs="[{ id: 'consents', label: 'Consents' }, { id: 'pickups', label: 'Pickups' }]" />
+      <div class="w-full sm:max-w-sm">
+        <SearchBar v-model="q" placeholder="Search consents or pickup delegates…" @search="reloadAll" @clear="reloadAll" />
+      </div>
+    </div>
+    <div>
       <UiCard v-if="tab === 'consents'">
         <UiTable :columns="[{ key: 'title', label: 'Form' }, { key: 'category', label: 'Category' }, { key: 'status', label: 'Status' }]"
           :rows="consents.data.value ?? []" :loading="consents.loading.value" empty-text="No consent forms yet." />

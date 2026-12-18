@@ -1,22 +1,85 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useForm } from '@/composables/useForm'
 import { onboardInstitutionSchema } from '@/api/schemas'
 import { institutionsApi } from '@/api/modules/institutions'
-import { useResource, cell } from '@/composables/useResource'
+import { useAuthStore } from '@/stores/auth'
+import { cell } from '@/composables/useResource'
 import { useUiStore } from '@/stores/ui'
 import PageHeader from '@/components/domain/PageHeader.vue'
+import KenyaLocationFields from '@/components/domain/KenyaLocationFields.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
+import UiTable from '@/components/ui/UiTable.vue'
 
+const auth = useAuthStore()
 const ui = useUiStore()
-const current = useResource(() => institutionsApi.current())
-const contact = computed(() => (current.data.value?.contact ?? {}) as Record<string, unknown>)
-const location = computed(() => (current.data.value?.location ?? {}) as Record<string, unknown>)
+
+const currentData = ref<Record<string, unknown> | null>(null)
+const currentLoading = ref(false)
+const contact = computed(() => (currentData.value?.contact ?? {}) as Record<string, unknown>)
+const location = computed(() => (currentData.value?.location ?? {}) as Record<string, unknown>)
+
+const searchFilters = reactive({
+  q: '',
+  category: '',
+  verificationStatus: '',
+  region: '',
+  county: '',
+  constituency: '',
+  ward: '',
+})
+const searchResults = ref<Record<string, unknown>[]>([])
+const searching = ref(false)
+const hasSearched = ref(false)
+
+async function loadCurrent() {
+  if (!auth.hasInstitution) return
+  currentLoading.value = true
+  try {
+    currentData.value = await institutionsApi.current()
+  } catch {
+    currentData.value = null
+  } finally {
+    currentLoading.value = false
+  }
+}
+
+async function runSearch() {
+  searching.value = true
+  hasSearched.value = true
+  try {
+    const query = Object.fromEntries(
+      Object.entries(searchFilters).filter(([, v]) => String(v).trim() !== ''),
+    ) as Record<string, string>
+    searchResults.value = await institutionsApi.search(query)
+  } catch (err) {
+    ui.notify('error', (err as Error).message)
+    searchResults.value = []
+  } finally {
+    searching.value = false
+  }
+}
+
+function resetSearch() {
+  searchFilters.q = ''
+  searchFilters.category = ''
+  searchFilters.verificationStatus = ''
+  searchFilters.region = ''
+  searchFilters.county = ''
+  searchFilters.constituency = ''
+  searchFilters.ward = ''
+  void runSearch()
+}
+
+onMounted(() => {
+  void loadCurrent()
+  void runSearch()
+})
 
 const { values, errors, submitting, submit } = useForm(onboardInstitutionSchema, {
   name: '',
@@ -34,40 +97,126 @@ async function onboard() {
     const res = await submit(async (data) => institutionsApi.onboard(data))
     if (res) {
       ui.notify('success', 'School onboarded. Switch to the new portal to continue.')
-      void current.reload()
+      void loadCurrent()
     }
   } catch (err) {
     ui.notify('error', (err as Error).message)
   }
 }
+
+function formatLocation(row: Record<string, unknown>): string {
+  const loc = (row.location ?? {}) as Record<string, unknown>
+  const parts = [
+    row.ward ?? loc.ward,
+    row.constituency ?? loc.constituency,
+    row.county ?? row.countyOrState ?? loc.county ?? loc.countyOrState,
+    row.region ?? loc.region,
+    row.town ?? loc.town,
+  ]
+    .map((v) => (v ? String(v) : ''))
+    .filter(Boolean)
+  return parts.length ? parts.join(', ') : '—'
+}
 </script>
 
 <template>
-  <div>
-    <PageHeader title="Institution" subtitle="School profile, or onboard a new school." />
-    <UiSkeleton v-if="current.loading.value" :lines="5" />
-    <UiCard v-else-if="current.data.value" :title="String(current.data.value.name)"
-      :subtitle="`Reg: ${cell(current.data.value, 'registrationNumber')} · ${cell(current.data.value, 'category')}`">
+  <div class="space-y-4">
+    <PageHeader
+      title="Institution & school directory"
+      subtitle="Search schools across Kenya by name, level, verification, or administrative hierarchy, or manage your school."
+    />
+
+    <UiSkeleton v-if="currentLoading" :lines="4" />
+    <UiCard v-else-if="currentData" :title="String(currentData.name)"
+      :subtitle="`Reg: ${cell(currentData, 'registrationNumber')} · ${cell(currentData, 'category')}`">
       <template #actions>
-        <UiBadge :tone="current.data.value.verificationStatus === 'verified' ? 'green' : 'amber'">
-          {{ cell(current.data.value, 'verificationStatus') }}
+        <UiBadge :tone="currentData.verificationStatus === 'verified' ? 'green' : 'amber'">
+          {{ cell(currentData, 'verificationStatus') }}
         </UiBadge>
       </template>
       <dl class="grid gap-3 text-sm sm:grid-cols-2">
         <div><dt class="text-slate-400">Email</dt><dd class="font-medium">{{ cell(contact, 'email') }}</dd></div>
         <div><dt class="text-slate-400">Phone</dt><dd class="font-medium">{{ cell(contact, 'phone') }}</dd></div>
         <div><dt class="text-slate-400">Town</dt><dd class="font-medium">{{ cell(location, 'town') }}</dd></div>
-        <div><dt class="text-slate-400">Subscription</dt><dd class="font-medium">{{ cell(current.data.value, 'subscriptionTier') }}</dd></div>
+        <div><dt class="text-slate-400">Subscription</dt><dd class="font-medium">{{ cell(currentData, 'subscriptionTier') }}</dd></div>
       </dl>
     </UiCard>
-    <UiCard title="Onboard a new school" subtitle="You become the owner of the new school portal.">
+
+    <UiCard title="Search institutions" subtitle="Filter by keyword, category, verification status, region, county, constituency, and ward.">
+      <form class="space-y-3" @submit.prevent="runSearch">
+        <div class="grid gap-3 sm:grid-cols-3">
+          <UiInput
+            label="Keyword (name, reg no, town, email)"
+            :model-value="searchFilters.q"
+            placeholder="e.g. Mombasa Ridge or REG-101"
+            @update:model-value="searchFilters.q = $event"
+          />
+          <UiSelect
+            label="Category / Level"
+            :model-value="searchFilters.category"
+            :options="[
+              { value: '', label: 'All levels' },
+              ...['pre_primary', 'primary', 'junior_school', 'senior_school', 'tvet', 'college', 'university', 'special_college', 'other'].map((c) => ({ value: c, label: c })),
+            ]"
+            @update:model-value="searchFilters.category = $event"
+          />
+          <UiSelect
+            label="Verification status"
+            :model-value="searchFilters.verificationStatus"
+            :options="[
+              { value: '', label: 'All statuses' },
+              { value: 'verified', label: 'Verified' },
+              { value: 'pending', label: 'Pending' },
+            ]"
+            @update:model-value="searchFilters.verificationStatus = $event"
+          />
+        </div>
+        <KenyaLocationFields
+          :region="searchFilters.region"
+          :county="searchFilters.county"
+          :constituency="searchFilters.constituency"
+          :ward="searchFilters.ward"
+          :show-village="false"
+          @update:region="searchFilters.region = $event"
+          @update:county="searchFilters.county = $event"
+          @update:constituency="searchFilters.constituency = $event"
+          @update:ward="searchFilters.ward = $event"
+        />
+        <div class="flex flex-wrap gap-2">
+          <UiButton type="submit" variant="primary" :loading="searching">Search schools</UiButton>
+          <UiButton type="button" variant="ghost" @click="resetSearch">Reset filters</UiButton>
+        </div>
+      </form>
+      <div class="mt-4">
+        <UiTable
+          :columns="[
+            { key: 'name', label: 'School' },
+            { key: 'registrationNumber', label: 'Reg No' },
+            { key: 'category', label: 'Category' },
+            { key: 'location', label: 'Location' },
+            { key: 'verificationStatus', label: 'Verified' },
+            { key: 'id', label: 'School ID' },
+          ]"
+          :rows="searchResults"
+          :loading="searching"
+          :empty-text="hasSearched ? 'No institutions match your search criteria.' : 'Use filters above to search schools.'"
+        >
+          <template #cell-location="{ row }">{{ formatLocation(row) }}</template>
+          <template #cell-verificationStatus="{ value }">
+            <UiBadge :tone="value === 'verified' ? 'green' : 'amber'">{{ value }}</UiBadge>
+          </template>
+        </UiTable>
+      </div>
+    </UiCard>
+
+    <UiCard v-if="auth.portal === 'institution'" title="Onboard a new school" subtitle="You become the owner of the new school portal.">
       <form class="grid gap-3 sm:grid-cols-2" @submit.prevent="onboard">
         <UiInput label="School name" :model-value="String(values.name ?? '')" :error="errors.name" required
           @update:model-value="values.name = $event" />
         <UiInput label="Registration number" :model-value="String(values.registrationNumber ?? '')" :error="errors.registrationNumber" required
           @update:model-value="values.registrationNumber = $event" />
         <UiSelect label="Category" :model-value="String(values.category ?? 'primary')"
-          :options="['pre_primary', 'primary', 'junior_school', 'senior_school', 'college', 'university', 'other'].map((c) => ({ value: c, label: c }))"
+          :options="['pre_primary', 'primary', 'junior_school', 'senior_school', 'tvet', 'college', 'university', 'other'].map((c) => ({ value: c, label: c }))"
           @update:model-value="values.category = $event" />
         <UiInput label="Email" :model-value="String(values.email ?? '')" type="email" :error="errors.email" required
           @update:model-value="values.email = $event" />

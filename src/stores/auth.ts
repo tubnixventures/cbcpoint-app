@@ -29,7 +29,10 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAuthenticated = computed(() => Boolean(accessToken.value))
   const permissions = computed(() => context.value?.resolvedPermissions ?? [])
-  const portal = computed(() => context.value?.activePortal ?? 'institution')
+  const portal = computed(
+    () => context.value?.activePortal || context.value?.accountType || context.value?.role || 'institution',
+  )
+  const hasInstitution = computed(() => Boolean(context.value?.activeInstitutionId))
 
   function can(permission: string): boolean {
     if (permissions.value.includes('*')) return true
@@ -170,6 +173,7 @@ export const useAuthStore = defineStore('auth', () => {
     isAuthenticated,
     permissions,
     portal,
+    hasInstitution,
     can,
     login,
     logout,

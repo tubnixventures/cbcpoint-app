@@ -4,6 +4,7 @@ import { peopleApi } from '@/api/modules/people'
 import { useResource } from '@/composables/useResource'
 import { useUiStore } from '@/stores/ui'
 import PageHeader from '@/components/domain/PageHeader.vue'
+import SearchBar from '@/components/domain/SearchBar.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiTable from '@/components/ui/UiTable.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
@@ -14,7 +15,8 @@ import UiTextarea from '@/components/ui/UiTextarea.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 
 const ui = useUiStore()
-const list = useResource(() => peopleApi.disciplineCases())
+const q = ref('')
+const list = useResource(() => peopleApi.disciplineCases(q.value ? { q: q.value } : undefined))
 const showOpen = ref(false)
 const saving = ref(false)
 const form = reactive({ subjectType: 'student', studentId: '', severity: 'minor', category: '', title: '', description: '' })
@@ -39,12 +41,16 @@ async function openCase() {
 </script>
 
 <template>
-  <div>
+  <div class="space-y-4">
     <PageHeader title="Discipline" subtitle="Student and staff cases with full timelines.">
       <template #actions>
         <UiButton variant="primary" @click="showOpen = true">Open case</UiButton>
       </template>
     </PageHeader>
+    <div class="max-w-md">
+      <SearchBar v-model="q" placeholder="Search discipline cases…" :loading="list.loading.value"
+        @search="list.reload()" @clear="list.reload()" />
+    </div>
     <UiCard>
       <UiTable :columns="[{ key: 'title', label: 'Case' }, { key: 'severity', label: 'Severity' }, { key: 'status', label: 'Status' }]"
         :rows="list.data.value ?? []" :loading="list.loading.value" empty-text="No discipline cases yet.">

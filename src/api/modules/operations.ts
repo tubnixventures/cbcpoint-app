@@ -6,10 +6,12 @@ export const operationsApi = {
     apiFetch<Record<string, unknown>>('/v1/attendance/mark', { method: 'POST', body }),
   attendance: (query?: Record<string, string>) =>
     apiFetch<Record<string, unknown>[]>('/v1/attendance', { query }),
-  assignments: () => apiFetch<Record<string, unknown>[]>('/v1/assignments'),
+  assignments: (query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>[]>('/v1/assignments', { query }),
   createAssignment: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/assignments', { method: 'POST', body }),
-  examinations: () => apiFetch<Record<string, unknown>[]>('/v1/examinations'),
+  examinations: (query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>[]>('/v1/examinations', { query }),
   createExamination: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/examinations', { method: 'POST', body }),
   results: (query?: Record<string, string>) => apiFetch<Record<string, unknown>[]>('/v1/results', { query }),
@@ -19,17 +21,20 @@ export const operationsApi = {
     apiFetch<Record<string, unknown>>(`/v1/results/${resultId}/transition`, { method: 'POST', body }),
   reportCards: (query?: Record<string, string>) =>
     apiFetch<Record<string, unknown>[]>('/v1/results/report-cards', { query }),
-  certificates: () => apiFetch<Record<string, unknown>[]>('/v1/certificates'),
+  certificates: (query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>[]>('/v1/certificates', { query }),
   issueCertificate: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/certificates/issue', { method: 'POST', body }),
-  transfers: () => apiFetch<Record<string, unknown>[]>('/v1/transfers'),
+  transfers: (query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>[]>('/v1/transfers', { query }),
   initiateTransfer: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/transfers/initiate', { method: 'POST', body }),
   decideTransfer: (transferId: string, body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>(`/v1/transfers/${transferId}/decision`, { method: 'POST', body }),
   transferRequest: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/transfers/requests', { method: 'POST', body }),
-  transfersMine: () => apiFetch<Record<string, unknown>[]>('/v1/transfers/mine'),
+  transfersMine: (query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>[]>('/v1/transfers/mine', { query }),
   releaseDecision: (transferId: string, body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>(`/v1/transfers/${transferId}/release-decision`, { method: 'POST', body }),
   acceptDecision: (transferId: string, body: Record<string, unknown>) =>

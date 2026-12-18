@@ -20,20 +20,26 @@ export interface MailMessage {
 export const mailApi = {
   domains: (institutionId: string) =>
     domainsFetch<Record<string, unknown>[]>('/api/v1/email/domains', { query: { institutionId } }),
-  mailboxes: (institutionId: string) =>
-    domainsFetch<Record<string, unknown>[]>('/api/v1/email/mailboxes', { query: { institutionId } }),
+  mailboxes: (institutionId: string, query?: Record<string, string | number | undefined>) =>
+    domainsFetch<Record<string, unknown>[]>('/api/v1/email/mailboxes', { query: { institutionId, ...query } }),
+  auditMailboxes: (institutionId: string, query?: Record<string, string | number | undefined>) =>
+    domainsFetch<Record<string, unknown>[]>('/api/v1/email/audit/mailboxes', { query: { institutionId, ...query } }),
+  auditMessages: (institutionId: string, query?: Record<string, string | number | undefined>) =>
+    domainsFetch<{ items: MailMessage[]; total?: number }>('/api/v1/email/audit/messages', {
+      query: { institutionId, ...query },
+    }),
   getMailbox: (mailboxId: string, institutionId: string) =>
     domainsFetch<Record<string, unknown>>(`/api/v1/email/mailboxes/${mailboxId}`, { query: { institutionId } }),
   createMailbox: (body: Record<string, unknown>) =>
     domainsFetch<Record<string, unknown>>('/api/v1/email/mailboxes', { method: 'POST', body }),
   messages: (mailboxId: string, query: Record<string, string | number | undefined>) =>
     domainsFetch<{ items: MailMessage[]; total?: number }>(`/api/v1/email/mailboxes/${mailboxId}/messages`, { query }),
-  drafts: (mailboxId: string, institutionId: string) =>
+  drafts: (mailboxId: string, institutionId: string, query?: Record<string, string | number | undefined>) =>
     domainsFetch<{ items: MailMessage[] }>(`/api/v1/email/mailboxes/${mailboxId}/drafts`, {
-      query: { institutionId },
+      query: { institutionId, ...query },
     }),
-  getMessage: (messageId: string, institutionId: string) =>
-    domainsFetch<MailMessage>(`/api/v1/email/messages/${messageId}`, { query: { institutionId } }),
+  getMessage: (messageId: string, institutionId: string, query?: Record<string, string | number | undefined>) =>
+    domainsFetch<MailMessage>(`/api/v1/email/messages/${messageId}`, { query: { institutionId, ...query } }),
   send: (body: Record<string, unknown>) =>
     domainsFetch<Record<string, unknown>>('/api/v1/email/send', { method: 'POST', body }),
   saveDraft: (body: Record<string, unknown>) =>

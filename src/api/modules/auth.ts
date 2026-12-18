@@ -20,12 +20,15 @@ export interface Membership {
 
 export interface AuthContext {
   userId: string
-  email: string
+  email?: string
+  birthCertificateNumber?: string
   fullName: string
   sessionId: string
   activeMembershipId: string
   activeInstitutionId: string
   activePortal: string
+  role?: string
+  accountType?: string
   resolvedPermissions: string[]
   isInstitutionOwner: boolean
 }

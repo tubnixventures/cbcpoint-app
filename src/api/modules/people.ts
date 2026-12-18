@@ -5,7 +5,8 @@ export const peopleApi = {
   staff: (query?: Record<string, string>) => apiFetch<Record<string, unknown>[]>('/v1/staff', { query }),
   onboardStaff: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/staff', { method: 'POST', body }),
-  staffLeaves: () => apiFetch<Record<string, unknown>[]>('/v1/staff/leaves'),
+  staffLeaves: (query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>[]>('/v1/staff/leaves', { query }),
   requestLeave: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/staff/leaves', { method: 'POST', body }),
   disciplineCases: (query?: Record<string, string>) =>
@@ -21,8 +22,21 @@ export const peopleApi = {
     apiFetch<Record<string, unknown>[]>('/v1/notifications', { query }),
   markNotificationRead: (id: string) =>
     apiFetch<Record<string, unknown>>(`/v1/notifications/${id}/read`, { method: 'PATCH' }),
-  conversations: () => apiFetch<Record<string, unknown>[]>('/v1/communications/conversations'),
-  libraryResources: () => apiFetch<Record<string, unknown>[]>('/v1/library/resources'),
+  conversations: (query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>[]>('/v1/communications/conversations', { query }),
+  libraryResources: (query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>[]>('/v1/library/resources', { query }),
+  myLearners: (query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>[]>('/v1/guardians/learners', { query }),
+  createLearner: (body: Record<string, unknown>) =>
+    apiFetch<Record<string, unknown>>('/v1/guardians/learners', { method: 'POST', body }),
+  updateLearner: (learnerId: string, body: Record<string, unknown>) =>
+    apiFetch<Record<string, unknown>>(`/v1/guardians/learners/${learnerId}`, { method: 'PATCH', body }),
+  resetLearnerPassword: (learnerId: string, newPassword: string) =>
+    apiFetch<Record<string, unknown>>(`/v1/guardians/learners/${learnerId}/reset-password`, {
+      method: 'POST',
+      body: { newPassword },
+    }),
   linkBootstrap: (body: Record<string, unknown>, token: string) =>
     apiFetch<Record<string, unknown>>('/v1/guardian-links/bootstrap', {
       method: 'POST',
@@ -32,8 +46,8 @@ export const peopleApi = {
     }),
   linkRequest: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/guardians/link-requests', { method: 'POST', body }),
-  linkRequests: (direction: 'incoming' | 'outgoing') =>
-    apiFetch<Record<string, unknown>[]>('/v1/guardians/link-requests', { query: { direction } }),
+  linkRequests: (direction: 'incoming' | 'outgoing', query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>[]>('/v1/guardians/link-requests', { query: { direction, ...query } }),
   linkRequestDetail: (id: string) => apiFetch<Record<string, unknown>>(`/v1/guardians/link-requests/${id}`),
   linkApprove: (id: string, decision: 'approve' | 'reject') =>
     apiFetch<Record<string, unknown>>(`/v1/guardians/link-requests/${id}/approve`, { method: 'POST', body: { decision } }),

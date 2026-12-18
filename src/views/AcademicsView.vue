@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { academicsApi } from '@/api/modules/academics'
 import { useResource } from '@/composables/useResource'
 import PageHeader from '@/components/domain/PageHeader.vue'
+import SearchBar from '@/components/domain/SearchBar.vue'
 import StatCard from '@/components/domain/StatCard.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiTable from '@/components/ui/UiTable.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 
-const structure = useResource(() => academicsApi.structure())
+const q = ref('')
+const structure = useResource(() => academicsApi.structure(q.value ? { q: q.value } : undefined))
 
 const years = computed(() => asList(structure.data.value?.years))
 const terms = computed(() => asList(structure.data.value?.terms))
@@ -22,8 +24,12 @@ function asList(v: unknown): Record<string, unknown>[] {
 </script>
 
 <template>
-  <div>
+  <div class="space-y-4">
     <PageHeader title="Academics" subtitle="Years, terms, classes, streams, and subjects." />
+    <div class="max-w-md">
+      <SearchBar v-model="q" placeholder="Search classes, subjects, years…" :loading="structure.loading.value"
+        @search="structure.reload()" @clear="structure.reload()" />
+    </div>
     <UiSkeleton v-if="structure.loading.value" :lines="5" />
     <UiAlert v-else-if="structure.error.value" tone="error">{{ structure.error.value }}</UiAlert>
     <div v-else class="space-y-4">

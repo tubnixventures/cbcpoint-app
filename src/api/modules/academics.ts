@@ -1,7 +1,8 @@
 import { apiFetch } from '../client'
 
 export const academicsApi = {
-  structure: () => apiFetch<Record<string, unknown>>('/v1/academics/structure'),
+  structure: (query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>>('/v1/academics/structure', { query }),
   createYear: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/academics/years', { method: 'POST', body }),
   createTerm: (body: Record<string, unknown>) =>
@@ -16,15 +17,20 @@ export const academicsApi = {
     apiFetch<Record<string, unknown>[]>('/v1/academics/students', { query }),
   enrollStudent: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/academics/students', { method: 'POST', body }),
-  studentHistory: (studentId: string) =>
-    apiFetch<Record<string, unknown>>(`/v1/academics/students/${studentId}/history`),
+  linkStudent: (body: Record<string, unknown>) =>
+    apiFetch<Record<string, unknown>>('/v1/academics/students/link', { method: 'POST', body }),
+  updateStudent: (studentId: string, body: Record<string, unknown>) =>
+    apiFetch<Record<string, unknown>>(`/v1/academics/students/${studentId}`, { method: 'PATCH', body }),
+  studentHistory: (studentId: string, query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>>(`/v1/academics/students/${studentId}/history`, { query }),
   progressionPreview: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/academics/progression/preview', { method: 'POST', body }),
   progressionExecute: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/academics/progression/execute', { method: 'POST', body }),
   bootstrapLevels: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/academics/bootstrap-levels', { method: 'POST', body }),
-  goals: (studentId: string) => apiFetch<Record<string, unknown>[]>(`/v1/academics/students/${studentId}/goals`),
+  goals: (studentId: string, query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>[]>(`/v1/academics/students/${studentId}/goals`, { query }),
   createGoal: (studentId: string, body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>(`/v1/academics/students/${studentId}/goals`, { method: 'POST', body }),
 }

@@ -4,6 +4,7 @@ import { peopleApi } from '@/api/modules/people'
 import { useResource } from '@/composables/useResource'
 import { useUiStore } from '@/stores/ui'
 import PageHeader from '@/components/domain/PageHeader.vue'
+import SearchBar from '@/components/domain/SearchBar.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiTable from '@/components/ui/UiTable.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
@@ -13,7 +14,8 @@ import UiSelect from '@/components/ui/UiSelect.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 
 const ui = useUiStore()
-const list = useResource(() => peopleApi.pastoralRecords())
+const q = ref('')
+const list = useResource(() => peopleApi.pastoralRecords(q.value ? { q: q.value } : undefined))
 const showRecord = ref(false)
 const saving = ref(false)
 const form = reactive({ studentId: '', category: 'merit', title: '', pointsDelta: 0 })
@@ -38,12 +40,16 @@ async function record() {
 </script>
 
 <template>
-  <div>
+  <div class="space-y-4">
     <PageHeader title="Pastoral" subtitle="Merits, incidents, sickbay, and wellbeing notes.">
       <template #actions>
         <UiButton variant="primary" @click="showRecord = true">New record</UiButton>
       </template>
     </PageHeader>
+    <div class="max-w-md">
+      <SearchBar v-model="q" placeholder="Search pastoral entries…" :loading="list.loading.value"
+        @search="list.reload()" @clear="list.reload()" />
+    </div>
     <UiCard>
       <UiTable :columns="[{ key: 'title', label: 'Entry' }, { key: 'category', label: 'Category' }, { key: 'pointsDelta', label: 'Points' }]"
         :rows="list.data.value ?? []" :loading="list.loading.value" empty-text="No pastoral records yet.">

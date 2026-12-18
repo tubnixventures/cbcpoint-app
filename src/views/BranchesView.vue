@@ -4,6 +4,7 @@ import { institutionsApi } from '@/api/modules/institutions'
 import { useResource } from '@/composables/useResource'
 import { useUiStore } from '@/stores/ui'
 import PageHeader from '@/components/domain/PageHeader.vue'
+import SearchBar from '@/components/domain/SearchBar.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiTable from '@/components/ui/UiTable.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
@@ -12,7 +13,8 @@ import UiInput from '@/components/ui/UiInput.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 
 const ui = useUiStore()
-const list = useResource(() => institutionsApi.branches())
+const q = ref('')
+const list = useResource(() => institutionsApi.branches(q.value ? { q: q.value } : undefined))
 const showCreate = ref(false)
 const saving = ref(false)
 const form = reactive({ name: '', code: '', countyOrState: '', town: '', address: '', email: '', phone: '' })
@@ -33,12 +35,16 @@ async function create() {
 </script>
 
 <template>
-  <div>
+  <div class="space-y-4">
     <PageHeader title="Branches" subtitle="Campuses under this school.">
       <template #actions>
         <UiButton variant="primary" @click="showCreate = true">New branch</UiButton>
       </template>
     </PageHeader>
+    <div class="max-w-md">
+      <SearchBar v-model="q" placeholder="Search branches by name, code, town…" :loading="list.loading.value"
+        @search="list.reload()" @clear="list.reload()" />
+    </div>
     <UiCard>
       <UiTable
         :columns="[

@@ -5,6 +5,7 @@ import { useForm } from '@/composables/useForm'
 import { registerSchema } from '@/api/schemas'
 import { authApi } from '@/api/modules/auth'
 import { useUiStore } from '@/stores/ui'
+import KenyaLocationFields from '@/components/domain/KenyaLocationFields.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
@@ -17,24 +18,31 @@ const failure = ref<string | null>(null)
 
 const roleOptions = [
   { value: 'institution', title: 'School', desc: 'Own or run a school' },
-  { value: 'parent', title: 'Parent', desc: 'Follow your children' },
-  { value: 'student', title: 'Learner', desc: 'Enrolled at a school' },
+  { value: 'parent', title: 'Parent', desc: 'Manage & link your children' },
+  { value: 'student', title: 'Learner', desc: 'Birth certificate signup' },
 ]
 
 const nextSteps: Record<string, string> = {
   institution: 'After verifying your email you will set up your school, then sign in as its owner.',
-  parent: 'After verifying, link your first learner with their student ID, then sign in.',
-  student: 'After verifying, your school links your account to your admission record, then you sign in.',
+  parent: 'After verifying, link or create your children from your dashboard, and reset their passwords anytime.',
+  student:
+    'Sign in with your birth certificate number or email. Even without an active school link, you can view your profile and previous education records.',
 }
 
 const { values, errors, submitting, submit } = useForm(registerSchema, {
   fullName: '',
   email: '',
   phone: '',
+  birthCertificateNumber: '',
   password: '',
   role: 'institution',
   dateOfBirth: '',
   gender: '',
+  region: '',
+  county: '',
+  constituency: '',
+  ward: '',
+  village: '',
   termsAccepted: false,
 })
 
@@ -44,14 +52,34 @@ async function register() {
   failure.value = null
   try {
     const res = await submit(async (data) => {
-      const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== '' && v !== undefined))
+      const clean: Record<string, unknown> = Object.fromEntries(
+        Object.entries(data).filter(([, v]) => v !== '' && v !== undefined),
+      )
+      if (data.role === 'student') {
+        delete clean.phone
+        clean.location = {
+          region: data.region,
+          county: data.county,
+          constituency: data.constituency,
+          ward: data.ward,
+          village: data.village,
+        }
+      }
       return authApi.register({ ...clean, termsVersion: 'v1-2026-12-16' })
     })
     if (!res) return
-    if (res.onboardingToken) sessionStorage.setItem('cbcpoint.onboarding', res.onboardingToken)
-    sessionStorage.setItem('cbcpoint.signupRole', String(values.role))
-    ui.notify('success', 'Account created. Verify your email to continue.')
-    void router.push({ name: 'verify-email' })
+    const hasEmail = Boolean(String(values.email ?? '').trim())
+    if (res.onboardingToken && (values.role !== 'student' || hasEmail)) {
+      sessionStorage.setItem('cbcpoint.onboarding', res.onboardingToken)
+      sessionStorage.setItem('cbcpoint.signupRole', String(values.role))
+      ui.notify('success', 'Account created. Verify your email to continue.')
+      void router.push({ name: 'verify-email' })
+      return
+    }
+    sessionStorage.removeItem('cbcpoint.onboarding')
+    sessionStorage.removeItem('cbcpoint.signupRole')
+    ui.notify('success', 'Learner account created. Sign in with your birth certificate number.')
+    void router.push({ name: 'login' })
   } catch (err) {
     failure.value = (err as Error).message
   }
@@ -64,7 +92,7 @@ async function register() {
     <form class="space-y-3" @submit.prevent="register">
       <div>
         <span class="mb-1 block text-sm font-medium text-slate-700">I am joining as <span class="text-red-500">*</span></span>
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-3 gap-2">
           <button
             v-for="r in roleOptions"
             :key="r.value"
@@ -78,25 +106,86 @@ async function register() {
           </button>
         </div>
       </div>
+
       <UiInput label="Full name" :model-value="String(values.fullName ?? '')" :error="errors.fullName"
         autocomplete="name" required @update:model-value="values.fullName = $event" />
-      <UiInput label="Email address" :model-value="String(values.email ?? '')" type="email"
-        :error="errors.email" autocomplete="email" required @update:model-value="values.email = $event" />
-      <div class="grid gap-3 sm:grid-cols-2">
-        <UiInput :label="values.role === 'parent' ? 'Phone' : 'Phone (optional)'"
-          :model-value="String(values.phone ?? '')" :error="errors.phone"
-          autocomplete="tel" :required="values.role === 'parent'" @update:model-value="values.phone = $event" />
+
+      <div v-if="values.role === 'student'" class="grid gap-3 sm:grid-cols-2">
+        <UiInput
+          label="Birth certificate number"
+          :model-value="String(values.birthCertificateNumber ?? '')"
+          :error="errors.birthCertificateNumber"
+          placeholder="e.g. BC12345678"
+          hint="Used as your primary learner sign-in ID instead of a phone number."
+          required
+          @update:model-value="values.birthCertificateNumber = $event"
+        />
+        <UiInput
+          label="Email address (optional)"
+          :model-value="String(values.email ?? '')"
+          type="email"
+          :error="errors.email"
+          autocomplete="email"
+          hint="Optional — parents can reset your password from their dashboard."
+          @update:model-value="values.email = $event"
+        />
+      </div>
+      <UiInput
+        v-else
+        label="Email address"
+        :model-value="String(values.email ?? '')"
+        type="email"
+        :error="errors.email"
+        autocomplete="email"
+        required
+        @update:model-value="values.email = $event"
+      />
+
+      <div class="grid gap-3" :class="values.role !== 'student' ? 'sm:grid-cols-2' : ''">
+        <UiInput
+          v-if="values.role !== 'student'"
+          :label="values.role === 'parent' ? 'Phone' : 'Phone (optional)'"
+          :model-value="String(values.phone ?? '')"
+          :error="errors.phone"
+          autocomplete="tel"
+          :required="values.role === 'parent'"
+          @update:model-value="values.phone = $event"
+        />
         <UiInput label="Password" :model-value="String(values.password ?? '')" type="password"
           :error="errors.password" autocomplete="new-password" required
           @update:model-value="values.password = $event" />
       </div>
-      <div v-if="values.role === 'student'" class="grid gap-3 sm:grid-cols-2">
-        <UiInput label="Date of birth" :model-value="String(values.dateOfBirth ?? '')" type="date"
-          :error="errors.dateOfBirth" required @update:model-value="values.dateOfBirth = $event" />
-        <UiSelect label="Gender (optional)" :model-value="String(values.gender ?? '')" :error="errors.gender"
-          :options="[{ value: '', label: 'Prefer not to say' }, { value: 'M', label: 'Male' }, { value: 'F', label: 'Female' }, { value: 'Other', label: 'Other' }]"
-          @update:model-value="values.gender = $event" />
-      </div>
+
+      <template v-if="values.role === 'student'">
+        <div class="grid gap-3 sm:grid-cols-2">
+          <UiInput label="Date of birth" :model-value="String(values.dateOfBirth ?? '')" type="date"
+            :error="errors.dateOfBirth" required @update:model-value="values.dateOfBirth = $event" />
+          <UiSelect label="Gender (optional)" :model-value="String(values.gender ?? '')" :error="errors.gender"
+            :options="[{ value: '', label: 'Prefer not to say' }, { value: 'M', label: 'Male' }, { value: 'F', label: 'Female' }, { value: 'Other', label: 'Other' }]"
+            @update:model-value="values.gender = $event" />
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+          <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Home location (Region to Village — for learner safety & traceability)
+          </p>
+          <KenyaLocationFields
+            :region="String(values.region ?? '')"
+            :county="String(values.county ?? '')"
+            :constituency="String(values.constituency ?? '')"
+            :ward="String(values.ward ?? '')"
+            :village="String(values.village ?? '')"
+            required
+            village-required
+            :errors="errors"
+            @update:region="values.region = $event"
+            @update:county="values.county = $event"
+            @update:constituency="values.constituency = $event"
+            @update:ward="values.ward = $event"
+            @update:village="values.village = $event"
+          />
+        </div>
+      </template>
+
       <UiAlert tone="info">{{ nextStep }}</UiAlert>
       <p class="text-xs text-slate-400">Teachers and staff don't sign up here — your school administrator creates staff accounts.</p>
       <div>

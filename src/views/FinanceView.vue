@@ -4,6 +4,7 @@ import { financeApi } from '@/api/modules/finance'
 import { useResource } from '@/composables/useResource'
 import { useUiStore } from '@/stores/ui'
 import PageHeader from '@/components/domain/PageHeader.vue'
+import SearchBar from '@/components/domain/SearchBar.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiTable from '@/components/ui/UiTable.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
@@ -14,13 +15,21 @@ import UiModal from '@/components/ui/UiModal.vue'
 
 const ui = useUiStore()
 const tab = ref('invoices')
-const invoices = useResource(() => financeApi.invoices())
-const accounts = useResource(() => financeApi.accounts())
-const transactions = useResource(() => financeApi.transactions({ limit: '50' }))
-const receipts = useResource(() => financeApi.receipts())
+const q = ref('')
+const invoices = useResource(() => financeApi.invoices(q.value ? { q: q.value } : undefined))
+const accounts = useResource(() => financeApi.accounts(q.value ? { q: q.value } : undefined))
+const transactions = useResource(() => financeApi.transactions({ limit: '50', ...(q.value ? { q: q.value } : {}) }))
+const receipts = useResource(() => financeApi.receipts(q.value ? { q: q.value } : undefined))
 const showInvoice = ref(false)
 const saving = ref(false)
 const form = reactive({ studentId: '', academicYearId: '', termId: '', classId: '', dueDate: '', description: '', amount: 0 })
+
+function reloadAll() {
+  void invoices.reload()
+  void accounts.reload()
+  void transactions.reload()
+  void receipts.reload()
+}
 
 async function createInvoice() {
   if (!form.studentId || !form.academicYearId || !form.termId || !form.classId || !form.dueDate || !(form.amount > 0)) {
@@ -50,19 +59,24 @@ async function createInvoice() {
 </script>
 
 <template>
-  <div>
+  <div class="space-y-4">
     <PageHeader title="Finance" subtitle="Fee accounts, invoices, transactions, and receipts.">
       <template #actions>
         <UiButton variant="primary" @click="showInvoice = true">New invoice</UiButton>
       </template>
     </PageHeader>
-    <UiTabs v-model="tab" :tabs="[
-      { id: 'invoices', label: 'Invoices' },
-      { id: 'accounts', label: 'Accounts' },
-      { id: 'transactions', label: 'Transactions' },
-      { id: 'receipts', label: 'Receipts' },
-    ]" />
-    <div class="mt-4">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <UiTabs v-model="tab" :tabs="[
+        { id: 'invoices', label: 'Invoices' },
+        { id: 'accounts', label: 'Accounts' },
+        { id: 'transactions', label: 'Transactions' },
+        { id: 'receipts', label: 'Receipts' },
+      ]" />
+      <div class="w-full sm:max-w-sm">
+        <SearchBar v-model="q" placeholder="Search invoices, references, students…" @search="reloadAll" @clear="reloadAll" />
+      </div>
+    </div>
+    <div>
       <UiCard v-if="tab === 'invoices'">
         <UiTable :columns="[{ key: 'invoiceNumber', label: 'Invoice' }, { key: 'studentId', label: 'Student' }, { key: 'totalAmount', label: 'Total' }, { key: 'status', label: 'Status' }]"
           :rows="invoices.data.value ?? []" :loading="invoices.loading.value" empty-text="No invoices yet.">

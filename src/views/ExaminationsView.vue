@@ -1,17 +1,24 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { operationsApi } from '@/api/modules/operations'
 import { useResource, cell } from '@/composables/useResource'
 import PageHeader from '@/components/domain/PageHeader.vue'
+import SearchBar from '@/components/domain/SearchBar.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiTable from '@/components/ui/UiTable.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 
-const list = useResource(() => operationsApi.examinations())
+const q = ref('')
+const list = useResource(() => operationsApi.examinations(q.value ? { q: q.value } : undefined))
 </script>
 
 <template>
-  <div>
+  <div class="space-y-4">
     <PageHeader title="Examinations" subtitle="Supervised exams and timed attempts." />
+    <div class="max-w-md">
+      <SearchBar v-model="q" placeholder="Search examinations…" :loading="list.loading.value"
+        @search="list.reload()" @clear="list.reload()" />
+    </div>
     <UiCard>
       <UiTable
         :columns="[

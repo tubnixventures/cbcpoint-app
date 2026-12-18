@@ -1,6 +1,8 @@
 import { apiFetch } from '../client'
 
 export const institutionsApi = {
+  search: (query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>[]>('/v1/institutions/search', { query }),
   onboard: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/institutions/onboard', { method: 'POST', body }),
   /** Pre-login school setup using the registration onboarding token. */
@@ -14,18 +16,21 @@ export const institutionsApi = {
   current: () => apiFetch<Record<string, unknown>>('/v1/institutions/current'),
   updateConfig: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/institutions/current/config', { method: 'PATCH', body }),
-  branches: () => apiFetch<Record<string, unknown>[]>('/v1/institutions/current/branches'),
+  branches: (query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>[]>('/v1/institutions/current/branches', { query }),
   createBranch: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/institutions/current/branches', { method: 'POST', body }),
   branchSummary: (branchId: string) =>
     apiFetch<Record<string, unknown>>(`/v1/institutions/current/branches/${branchId}/summary`),
   educationLevels: () => apiFetch<{ levels: Record<string, unknown>[] }>('/v1/institutions/education-levels'),
-  roles: () => apiFetch<Record<string, unknown>[]>('/v1/institutions/current/roles'),
+  roles: (query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>[]>('/v1/institutions/current/roles', { query }),
   createRole: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/institutions/current/roles', { method: 'POST', body }),
   permissionsCatalog: () =>
     apiFetch<{ permissions: Record<string, unknown>[] }>('/v1/institutions/current/roles/permissions-catalog'),
-  memberships: () => apiFetch<Record<string, unknown>[]>('/v1/institutions/current/memberships'),
+  memberships: (query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>[]>('/v1/institutions/current/memberships', { query }),
   auditLogs: (query?: Record<string, string>) =>
     apiFetch<Record<string, unknown>[]>('/v1/institutions/current/audit-logs', { query }),
   paymentSettings: () => apiFetch<Record<string, unknown>>('/v1/institutions/current/payment-settings'),

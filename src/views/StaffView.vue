@@ -4,6 +4,7 @@ import { peopleApi } from '@/api/modules/people'
 import { useResource } from '@/composables/useResource'
 import { useUiStore } from '@/stores/ui'
 import PageHeader from '@/components/domain/PageHeader.vue'
+import SearchBar from '@/components/domain/SearchBar.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiTable from '@/components/ui/UiTable.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
@@ -15,11 +16,17 @@ import UiModal from '@/components/ui/UiModal.vue'
 
 const ui = useUiStore()
 const tab = ref('directory')
-const directory = useResource(() => peopleApi.staff())
-const leaves = useResource(() => peopleApi.staffLeaves())
+const q = ref('')
+const directory = useResource(() => peopleApi.staff(q.value ? { q: q.value } : undefined))
+const leaves = useResource(() => peopleApi.staffLeaves(q.value ? { q: q.value } : undefined))
 const showOnboard = ref(false)
 const saving = ref(false)
 const form = reactive({ fullName: '', jobTitle: '', department: '', employmentType: 'permanent', hireDate: '', staffCategory: 'teaching', email: '' })
+
+function reloadAll() {
+  void directory.reload()
+  void leaves.reload()
+}
 
 async function onboard() {
   if (!form.fullName || !form.jobTitle || !form.department || !form.hireDate) {
@@ -41,14 +48,19 @@ async function onboard() {
 </script>
 
 <template>
-  <div>
+  <div class="space-y-4">
     <PageHeader title="Staff" subtitle="Directory and leave applications.">
       <template #actions>
         <UiButton variant="primary" @click="showOnboard = true">Onboard staff</UiButton>
       </template>
     </PageHeader>
-    <UiTabs v-model="tab" :tabs="[{ id: 'directory', label: 'Directory' }, { id: 'leaves', label: 'Leaves' }]" />
-    <div class="mt-4">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <UiTabs v-model="tab" :tabs="[{ id: 'directory', label: 'Directory' }, { id: 'leaves', label: 'Leaves' }]" />
+      <div class="w-full sm:max-w-sm">
+        <SearchBar v-model="q" placeholder="Search staff name, title, code…" @search="reloadAll" @clear="reloadAll" />
+      </div>
+    </div>
+    <div>
       <UiCard v-if="tab === 'directory'">
         <UiTable :columns="[{ key: 'fullName', label: 'Name' }, { key: 'jobTitle', label: 'Title' }, { key: 'staffCode', label: 'Code' }, { key: 'status', label: 'Status' }]"
           :rows="directory.data.value ?? []" :loading="directory.loading.value" empty-text="No staff yet.">

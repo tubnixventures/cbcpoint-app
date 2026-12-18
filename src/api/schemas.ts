@@ -1,37 +1,111 @@
 import { z } from 'zod'
+import { validateKenyaLocation } from '@/data/kenyaAdmin'
 
 /** Shared form + payload schemas. Backend lists stay loose (passthrough). */
-export const loginSchema = z.object({
-  email: z.string().email('Enter a valid email address').optional(),
-  identifier: z.string().min(3).optional(),
-  password: z.string().min(1, 'Password is required'),
-})
+export const loginSchema = z
+  .object({
+    email: z.string().optional().or(z.literal('')),
+    identifier: z.string().optional().or(z.literal('')),
+    password: z.string().min(1, 'Password is required'),
+  })
+  .superRefine((data, ctx) => {
+    const idVal = (data.identifier || data.email || '').trim()
+    if (idVal.length < 3) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['email'],
+        message: 'Enter your email, birth certificate number, or staff ID',
+      })
+    }
+  })
 
 export const signupRoles = ['institution', 'student', 'parent'] as const
 
 export const registerSchema = z
   .object({
     fullName: z.string().min(2, 'Enter your full name'),
-    email: z.string().email('Enter a valid email address'),
+    email: z.string().email('Enter a valid email address').optional().or(z.literal('')),
     phone: z.string().optional().or(z.literal('')),
+    birthCertificateNumber: z.string().optional().or(z.literal('')),
     password: z.string().min(8, 'Password needs at least 8 characters'),
     role: z.enum(signupRoles).default('institution'),
     dateOfBirth: z.string().optional().or(z.literal('')),
     gender: z.string().optional().or(z.literal('')),
+    region: z.string().optional().or(z.literal('')),
+    county: z.string().optional().or(z.literal('')),
+    constituency: z.string().optional().or(z.literal('')),
+    ward: z.string().optional().or(z.literal('')),
+    village: z.string().optional().or(z.literal('')),
     termsAccepted: z.boolean().refine((accepted) => accepted, 'You must agree to the Terms and Conditions to create an account'),
   })
   .superRefine((data, ctx) => {
+    if (data.role !== 'student' && !data.email) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['email'], message: 'Email address is required' })
+    }
     if (data.role === 'parent' && !data.phone) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['phone'], message: 'Phone is required for parents' })
     }
-    if (data.phone && data.phone.length < 7) {
+    if (data.role !== 'student' && data.phone && data.phone.length < 7) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['phone'], message: 'Enter a valid phone number' })
     }
-    if (data.role === 'student' && !data.dateOfBirth) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['dateOfBirth'], message: 'Date of birth is required for learners' })
+    if (data.role === 'student') {
+      if (!data.birthCertificateNumber || data.birthCertificateNumber.trim().length < 4) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['birthCertificateNumber'],
+          message: 'Birth certificate number is required for learners',
+        })
+      }
+      if (!data.dateOfBirth) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['dateOfBirth'], message: 'Date of birth is required for learners' })
+      }
+      const locErrors = validateKenyaLocation(data, { requireAll: true, requireVillage: true })
+      for (const err of locErrors) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: [err.field], message: err.message })
+      }
     }
     if (data.gender && !['M', 'F', 'Other'].includes(data.gender)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['gender'], message: 'Pick a valid option' })
+    }
+  })
+
+export const parentCreateLearnerSchema = z
+  .object({
+    fullName: z.string().min(2, 'Enter the learner full name'),
+    birthCertificateNumber: z.string().min(4, 'Birth certificate number is required'),
+    dateOfBirth: z.string().min(4, 'Date of birth is required'),
+    gender: z.enum(['M', 'F', 'Other']).default('M'),
+    email: z.string().email('Enter a valid email address').optional().or(z.literal('')),
+    password: z.string().min(8, 'Password needs at least 8 characters'),
+    relationship: z.enum(['father', 'mother', 'guardian']).default('guardian'),
+    region: z.string().min(1, 'Select a region'),
+    county: z.string().min(1, 'Select a county'),
+    constituency: z.string().min(1, 'Select a constituency'),
+    ward: z.string().min(1, 'Select a ward'),
+    village: z.string().min(2, 'Village is required for learner safety and traceability'),
+  })
+  .superRefine((data, ctx) => {
+    const locErrors = validateKenyaLocation(data, { requireAll: true, requireVillage: true })
+    for (const err of locErrors) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: [err.field], message: err.message })
+    }
+  })
+
+export const schoolQuickLinkLearnerSchema = z
+  .object({
+    birthCertificateNumber: z.string().optional().or(z.literal('')),
+    email: z.string().email('Enter a valid email address').optional().or(z.literal('')),
+    admissionNumber: z.string().optional().or(z.literal('')),
+    currentClassId: z.string().optional().or(z.literal('')),
+    currentAcademicYearId: z.string().optional().or(z.literal('')),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.birthCertificateNumber?.trim() && !data.email?.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['birthCertificateNumber'],
+        message: 'Enter the learner birth certificate number or email',
+      })
     }
   })
 
@@ -69,14 +143,28 @@ export const onboardInstitutionSchema = z.object({
   phone: z.string().min(7, 'Enter a valid phone number'),
 })
 
-export const studentSchema = z.object({
-  admissionNumber: z.string().min(2, 'Admission number is required'),
-  fullName: z.string().min(2, 'Full name is required'),
-  dateOfBirth: z.string().min(4, 'Date of birth is required'),
-  gender: z.enum(['M', 'F', 'Other']),
-  currentClassId: z.string().min(2, 'Pick a class'),
-  currentAcademicYearId: z.string().min(2, 'Pick an academic year'),
-})
+export const studentSchema = z
+  .object({
+    admissionNumber: z.string().min(2, 'Admission number is required'),
+    fullName: z.string().min(2, 'Full name is required'),
+    birthCertificateNumber: z.string().min(4, 'Birth certificate number is required'),
+    email: z.string().email('Enter a valid email address').optional().or(z.literal('')),
+    dateOfBirth: z.string().min(4, 'Date of birth is required'),
+    gender: z.enum(['M', 'F', 'Other']),
+    currentClassId: z.string().min(2, 'Pick a class'),
+    currentAcademicYearId: z.string().min(2, 'Pick an academic year'),
+    region: z.string().min(1, 'Select a region'),
+    county: z.string().min(1, 'Select a county'),
+    constituency: z.string().min(1, 'Select a constituency'),
+    ward: z.string().min(1, 'Select a ward'),
+    village: z.string().min(2, 'Village is required for learner safety and traceability'),
+  })
+  .superRefine((data, ctx) => {
+    const locErrors = validateKenyaLocation(data, { requireAll: true, requireVillage: true })
+    for (const err of locErrors) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: [err.field], message: err.message })
+    }
+  })
 
 export const invoiceSchema = z.object({
   studentId: z.string().min(2, 'Pick a student'),

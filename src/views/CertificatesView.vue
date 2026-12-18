@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { operationsApi } from '@/api/modules/operations'
+import { useAuthStore } from '@/stores/auth'
 import { useResource } from '@/composables/useResource'
 import { useUiStore } from '@/stores/ui'
 import PageHeader from '@/components/domain/PageHeader.vue'
+import SearchBar from '@/components/domain/SearchBar.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiTable from '@/components/ui/UiTable.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
@@ -11,8 +13,11 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 
+const auth = useAuthStore()
 const ui = useUiStore()
-const list = useResource(() => operationsApi.certificates())
+const q = ref('')
+const canIssue = computed(() => auth.hasInstitution && (auth.can('certificates.issue') || auth.can('institution.manage') || auth.portal === 'institution'))
+const list = useResource(() => operationsApi.certificates(q.value ? { q: q.value } : undefined))
 const showIssue = ref(false)
 const saving = ref(false)
 const form = reactive({ studentId: '', title: '', academicYearLabel: '', gradeAwarded: '' })
@@ -37,12 +42,16 @@ async function issue() {
 </script>
 
 <template>
-  <div>
-    <PageHeader title="Certificates" subtitle="Verifiable student certificates.">
-      <template #actions>
+  <div class="space-y-4">
+    <PageHeader title="Certificates" subtitle="Verifiable student certificates across current and previous education.">
+      <template v-if="canIssue" #actions>
         <UiButton variant="primary" @click="showIssue = true">Issue certificate</UiButton>
       </template>
     </PageHeader>
+    <div class="max-w-md">
+      <SearchBar v-model="q" placeholder="Search certificates by title, student, verification code…"
+        :loading="list.loading.value" @search="list.reload()" @clear="list.reload()" />
+    </div>
     <UiCard>
       <UiTable
         :columns="[

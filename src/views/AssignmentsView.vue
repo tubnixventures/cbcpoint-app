@@ -4,6 +4,7 @@ import { operationsApi } from '@/api/modules/operations'
 import { useResource } from '@/composables/useResource'
 import { useUiStore } from '@/stores/ui'
 import PageHeader from '@/components/domain/PageHeader.vue'
+import SearchBar from '@/components/domain/SearchBar.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiTable from '@/components/ui/UiTable.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -12,7 +13,8 @@ import UiTextarea from '@/components/ui/UiTextarea.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 
 const ui = useUiStore()
-const list = useResource(() => operationsApi.assignments())
+const q = ref('')
+const list = useResource(() => operationsApi.assignments(q.value ? { q: q.value } : undefined))
 const showCreate = ref(false)
 const saving = ref(false)
 const form = reactive({ title: '', description: '', subjectId: '', classId: '', maxScore: 100, gradingCriteria: '', dueDate: '' })
@@ -37,12 +39,16 @@ async function create() {
 </script>
 
 <template>
-  <div>
+  <div class="space-y-4">
     <PageHeader title="Assignments" subtitle="Published classwork and homework.">
       <template #actions>
         <UiButton variant="primary" @click="showCreate = true">New assignment</UiButton>
       </template>
     </PageHeader>
+    <div class="max-w-md">
+      <SearchBar v-model="q" placeholder="Search assignments…" :loading="list.loading.value"
+        @search="list.reload()" @clear="list.reload()" />
+    </div>
     <UiCard>
       <UiTable
         :columns="[

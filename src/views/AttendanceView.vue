@@ -4,6 +4,7 @@ import { operationsApi } from '@/api/modules/operations'
 import { useResource } from '@/composables/useResource'
 import { useUiStore } from '@/stores/ui'
 import PageHeader from '@/components/domain/PageHeader.vue'
+import SearchBar from '@/components/domain/SearchBar.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiTable from '@/components/ui/UiTable.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
@@ -14,7 +15,8 @@ import UiTextarea from '@/components/ui/UiTextarea.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 
 const ui = useUiStore()
-const history = useResource(() => operationsApi.attendance())
+const q = ref('')
+const history = useResource(() => operationsApi.attendance(q.value ? { q: q.value } : undefined))
 const showMark = ref(false)
 const saving = ref(false)
 const form = reactive({ classId: '', academicYearId: '', date: '', mode: 'daily', entries: '' })
@@ -55,12 +57,16 @@ async function mark() {
 </script>
 
 <template>
-  <div>
+  <div class="space-y-4">
     <PageHeader title="Attendance" subtitle="Daily and lesson attendance history.">
       <template #actions>
         <UiButton variant="primary" @click="showMark = true">Mark attendance</UiButton>
       </template>
     </PageHeader>
+    <div class="max-w-md">
+      <SearchBar v-model="q" placeholder="Search attendance by student, date, status…" :loading="history.loading.value"
+        @search="history.reload()" @clear="history.reload()" />
+    </div>
     <UiCard>
       <UiTable
         :columns="[

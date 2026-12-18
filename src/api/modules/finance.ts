@@ -3,7 +3,8 @@ import { apiFetch } from '../client'
 export const financeApi = {
   accounts: (query?: Record<string, string>) =>
     apiFetch<Record<string, unknown>[]>('/v1/finance/accounts', { query }),
-  structures: () => apiFetch<Record<string, unknown>[]>('/v1/finance/structures'),
+  structures: (query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>[]>('/v1/finance/structures', { query }),
   createStructure: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/finance/structures', { method: 'POST', body }),
   invoices: (query?: Record<string, string>) =>
@@ -14,7 +15,8 @@ export const financeApi = {
     apiFetch<Record<string, unknown>>('/v1/finance/adjustments', { method: 'POST', body }),
   transactions: (query?: Record<string, string>) =>
     apiFetch<Record<string, unknown>[]>('/v1/finance/transactions', { query }),
-  receipts: () => apiFetch<Record<string, unknown>[]>('/v1/finance/receipts'),
+  receipts: (query?: Record<string, string>) =>
+    apiFetch<Record<string, unknown>[]>('/v1/finance/receipts', { query }),
   reports: (query?: Record<string, string>) =>
     apiFetch<Record<string, unknown>>('/v1/finance/reports', { query }),
   reconciliation: () => apiFetch<Record<string, unknown>>('/v1/finance/reconciliation'),

@@ -1,23 +1,38 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { mailApi } from '@/api/modules/mail'
 import { useResource } from '@/composables/useResource'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import PageHeader from '@/components/domain/PageHeader.vue'
+import SearchBar from '@/components/domain/SearchBar.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiTable from '@/components/ui/UiTable.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
+import UiTabs from '@/components/ui/UiTabs.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
 
 const auth = useAuthStore()
 const ui = useUiStore()
 const iid = () => auth.context?.activeInstitutionId ?? ''
-const list = useResource(() => mailApi.mailboxes(iid()))
+const isRoot = computed(() => Boolean(auth.context?.isInstitutionOwner || auth.can('institution.manage') || auth.can('*')))
+
+const tab = ref('mine')
+const q = ref('')
+
+const list = useResource(() => mailApi.mailboxes(iid(), q.value ? { q: q.value } : undefined))
+const auditList = useResource(async () => {
+  if (!isRoot.value) return []
+  try {
+    return await mailApi.auditMailboxes(iid(), q.value ? { q: q.value } : undefined)
+  } catch {
+    return await mailApi.mailboxes(iid(), { includeAllStaff: 'true', ...(q.value ? { q: q.value } : {}) })
+  }
+})
 const domains = useResource(() => mailApi.domains(iid()))
 
 function rowsOf(v: unknown): Record<string, unknown>[] {
@@ -25,9 +40,15 @@ function rowsOf(v: unknown): Record<string, unknown>[] {
   const items = (v as { items?: unknown } | null)?.items
   return Array.isArray(items) ? (items as Record<string, unknown>[]) : []
 }
+
 const showCreate = ref(false)
 const saving = ref(false)
 const form = reactive({ domainId: '', address: '', displayName: '' })
+
+function reloadAll() {
+  void list.reload()
+  if (isRoot.value) void auditList.reload()
+}
 
 async function create() {
   if (!form.domainId || !form.address || !form.displayName) {
@@ -39,7 +60,7 @@ async function create() {
     await mailApi.createMailbox({ institutionId: iid(), ...form })
     ui.notify('success', 'Mailbox created')
     showCreate.value = false
-    void list.reload()
+    reloadAll()
   } catch (err) {
     ui.notify('error', (err as Error).message)
   } finally {
@@ -49,18 +70,37 @@ async function create() {
 </script>
 
 <template>
-  <div>
-    <PageHeader title="School email" subtitle="Mailboxes on your custom domains.">
+  <div class="space-y-4">
+    <PageHeader title="School email" subtitle="Mailboxes on your custom domains and institution-wide staff inbox audit.">
       <template #actions>
         <UiButton variant="primary" @click="showCreate = true">New mailbox</UiButton>
       </template>
     </PageHeader>
-    <UiAlert v-if="list.error.value" tone="error" class="mb-4">
+
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <UiTabs
+        v-if="isRoot"
+        v-model="tab"
+        :tabs="[
+          { id: 'mine', label: 'Mailboxes' },
+          { id: 'audit', label: 'Staff Inboxes (Audit & Security)' },
+        ]"
+      />
+      <div class="w-full sm:max-w-sm">
+        <SearchBar v-model="q" placeholder="Search mailbox address or staff name…" @search="reloadAll" @clear="reloadAll" />
+      </div>
+    </div>
+
+    <UiAlert v-if="list.error.value && tab === 'mine'" tone="error">
       {{ list.error.value }} Is the email service running?
     </UiAlert>
-    <UiCard v-else>
-      <UiTable :columns="[{ key: 'address', label: 'Address' }, { key: 'displayName', label: 'Name' }, { key: 'status', label: 'Status' }]"
-        :rows="rowsOf(list.data.value)" :loading="list.loading.value" empty-text="No mailboxes yet.">
+    <UiCard v-else-if="tab === 'mine'">
+      <UiTable
+        :columns="[{ key: 'address', label: 'Address' }, { key: 'displayName', label: 'Name' }, { key: 'status', label: 'Status' }]"
+        :rows="rowsOf(list.data.value)"
+        :loading="list.loading.value"
+        empty-text="No mailboxes yet."
+      >
         <template #cell-status="{ value }">
           <UiBadge :tone="value === 'active' ? 'green' : 'slate'">{{ value }}</UiBadge>
         </template>
@@ -69,6 +109,36 @@ async function create() {
         </template>
       </UiTable>
     </UiCard>
+
+    <template v-else>
+      <UiAlert tone="info">
+        Institution root audit view — inspect any staff member's inbox, sent mail, and folders for compliance and security.
+      </UiAlert>
+      <UiCard>
+        <UiTable
+          :columns="[
+            { key: 'ownerName', label: 'Staff Member' },
+            { key: 'address', label: 'Address' },
+            { key: 'displayName', label: 'Display Name' },
+            { key: 'status', label: 'Status' },
+          ]"
+          :rows="rowsOf(auditList.data.value)"
+          :loading="auditList.loading.value"
+          empty-text="No staff mailboxes found."
+        >
+          <template #cell-ownerName="{ row }">
+            {{ row.ownerName ?? row.staffName ?? row.displayName ?? '—' }}
+          </template>
+          <template #cell-status="{ value }">
+            <UiBadge :tone="value === 'active' ? 'green' : 'slate'">{{ value }}</UiBadge>
+          </template>
+          <template #actions="{ row }">
+            <RouterLink :to="`/mail/${row.id}?audit=1`" class="btn-secondary !px-3 !py-1.5">Audit inbox</RouterLink>
+          </template>
+        </UiTable>
+      </UiCard>
+    </template>
+
     <UiModal v-if="showCreate" title="New mailbox" @close="showCreate = false">
       <div class="grid gap-3">
         <UiSelect label="Domain" :model-value="form.domainId"

@@ -7,6 +7,7 @@ import { useUiStore } from '@/stores/ui'
 import PageHeader from '@/components/domain/PageHeader.vue'
 import SecretKeyForm from '@/components/domain/SecretKeyForm.vue'
 import PaymentReadinessCards from '@/components/domain/PaymentReadinessCards.vue'
+import SearchBar from '@/components/domain/SearchBar.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiTable from '@/components/ui/UiTable.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
@@ -14,7 +15,8 @@ import UiButton from '@/components/ui/UiButton.vue'
 
 const ui = useUiStore()
 const inst = useInstitutionStore()
-const list = useResource(() => secretsApi.list({ limit: '100' }))
+const q = ref('')
+const list = useResource(() => secretsApi.list({ limit: '100', ...(q.value ? { q: q.value } : {}) }))
 const acting = ref<string | null>(null)
 
 async function refreshAll() {
@@ -47,6 +49,10 @@ void inst.fetchReadiness()
         <SecretKeyForm @saved="refreshAll" />
       </UiCard>
       <UiCard title="Stored keys" subtitle="Metadata only — plaintext stays in the vault.">
+        <div class="mb-3 max-w-md">
+          <SearchBar v-model="q" placeholder="Search key name or provider…" :loading="list.loading.value"
+            @search="list.reload()" @clear="list.reload()" />
+        </div>
         <UiTable
           :columns="[
             { key: 'name', label: 'Key name' },

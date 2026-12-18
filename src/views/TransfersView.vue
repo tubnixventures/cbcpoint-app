@@ -8,6 +8,7 @@ import { useUiStore } from '@/stores/ui'
 import PageHeader from '@/components/domain/PageHeader.vue'
 import TransferSteps from '@/components/domain/TransferSteps.vue'
 import ConfirmModal from '@/components/domain/ConfirmModal.vue'
+import SearchBar from '@/components/domain/SearchBar.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiTabs from '@/components/ui/UiTabs.vue'
@@ -21,9 +22,13 @@ const auth = useAuthStore()
 const ui = useUiStore()
 const isStaff = auth.portal === 'institution' || auth.portal === 'teacher'
 const tab = ref('mine')
-const mine = useResource(() => operationsApi.transfersMine())
-const all = useResource(() => operationsApi.transfers())
-const students = useResource(() => academicsApi.students())
+const q = ref('')
+
+const mine = useResource(() => operationsApi.transfersMine(q.value ? { q: q.value } : undefined))
+const all = useResource(() =>
+  isStaff && auth.hasInstitution ? operationsApi.transfers(q.value ? { q: q.value } : undefined) : Promise.resolve([]),
+)
+const students = useResource(() => (auth.hasInstitution ? academicsApi.students() : Promise.resolve([])))
 const busy = ref(false)
 
 const showRequest = ref(false)
@@ -43,7 +48,7 @@ const incoming = () => ((all.data.value ?? {}) as { incoming?: Record<string, un
 
 function reloadAll() {
   void mine.reload()
-  void all.reload()
+  if (isStaff && auth.hasInstitution) void all.reload()
 }
 
 async function requestTransfer() {
@@ -125,16 +130,21 @@ function openDecision(mode: 'release' | 'accept', id: string) {
 </script>
 
 <template>
-  <div>
+  <div class="space-y-4">
     <PageHeader title="Transfers" subtitle="Learners and parents initiate; both schools accept; then check in.">
       <template v-if="!isStaff" #actions>
         <UiButton variant="primary" @click="showRequest = true">Request transfer</UiButton>
       </template>
     </PageHeader>
-    <UiTabs v-model="tab" :tabs="isStaff
-      ? [{ id: 'mine', label: 'My transfers' }, { id: 'outgoing', label: 'Release' }, { id: 'incoming', label: 'Accept' }]
-      : [{ id: 'mine', label: 'My transfers' }]" />
-    <div class="mt-4 space-y-4">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <UiTabs v-model="tab" :tabs="isStaff
+        ? [{ id: 'mine', label: 'My transfers' }, { id: 'outgoing', label: 'Release' }, { id: 'incoming', label: 'Accept' }]
+        : [{ id: 'mine', label: 'My transfers' }]" />
+      <div class="w-full sm:max-w-sm">
+        <SearchBar v-model="q" placeholder="Search transfers…" @search="reloadAll" @clear="reloadAll" />
+      </div>
+    </div>
+    <div class="space-y-4">
       <UiCard v-for="t in (tab === 'mine' ? (mine.data.value ?? []) : tab === 'outgoing' ? outgoing() : incoming())" :key="String(t.id)"
         :title="String(t.studentName)" :subtitle="`Reason: ${cell(t, 'reason')}`">
         <TransferSteps v-if="stepOf(String(t.status)) >= 0" :steps="STEPS" :current="stepOf(String(t.status))" />
@@ -152,7 +162,7 @@ function openDecision(mode: 'release' | 'accept', id: string) {
     <UiModal v-if="showRequest" title="Request transfer" @close="showRequest = false">
       <div class="grid gap-3">
         <UiSelect label="Learner" :model-value="req.studentId"
-          :options="(students.data.value ?? []).map((s) => ({ value: String(s.id), label: `${String(s.fullName)} · ${String(s.admissionNumber)}` }))"
+          :options="(students.data.value ?? []).map((s) => ({ value: String(s.id), label: `${String(s.fullName)} · ${String(s.admissionNumber ?? s.birthCertificateNumber ?? '')}` }))"
           @update:model-value="req.studentId = $event" />
         <UiInput label="New school ID" :model-value="req.receivingInstitutionId" placeholder="inst_…" required
           @update:model-value="req.receivingInstitutionId = $event" />

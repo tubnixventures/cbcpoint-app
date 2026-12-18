@@ -13,18 +13,26 @@ const router = useRouter()
 const ui = useUiStore()
 const token = sessionStorage.getItem('cbcpoint.onboarding') ?? ''
 const saving = ref(false)
-const form = reactive({ studentId: '', relationship: 'guardian' })
+const form = reactive({ studentId: '', birthCertificateNumber: '', relationship: 'guardian' })
 
 async function link() {
-  if (form.studentId.trim().length < 4) {
-    ui.notify('error', 'Enter the learner student ID from the school.')
+  const idVal = form.birthCertificateNumber.trim() || form.studentId.trim()
+  if (idVal.length < 4) {
+    ui.notify('error', 'Enter the learner birth certificate number or student ID.')
     return
   }
   saving.value = true
   try {
-    await peopleApi.linkBootstrap({ studentId: form.studentId.trim(), relationship: form.relationship }, token)
+    await peopleApi.linkBootstrap(
+      {
+        ...(form.studentId.trim() ? { studentId: form.studentId.trim() } : {}),
+        ...(form.birthCertificateNumber.trim() ? { birthCertificateNumber: form.birthCertificateNumber.trim() } : {}),
+        relationship: form.relationship,
+      },
+      token,
+    )
     sessionStorage.removeItem('cbcpoint.signupRole')
-    ui.notify('success', 'Request sent. Sign in and wait for the learner to approve.')
+    ui.notify('success', 'Request sent. Sign in to manage your learners.')
     void router.push({ name: 'login' })
   } catch (err) {
     ui.notify('error', (err as Error).message)
@@ -32,22 +40,30 @@ async function link() {
     saving.value = false
   }
 }
+
+function skipToLogin() {
+  sessionStorage.removeItem('cbcpoint.signupRole')
+  void router.push({ name: 'login' })
+}
 </script>
 
 <template>
-  <UiCard title="Link your first learner" subtitle="Use the student ID the school gave you.">
+  <UiCard title="Link your first learner" subtitle="Use their birth certificate number or student ID, or create them after signing in.">
     <UiAlert v-if="!token" tone="error" class="mb-4">
       Your setup session expired. Please register again.
       <RouterLink to="/register" class="font-semibold underline">Back to registration</RouterLink>
     </UiAlert>
     <div v-else class="grid gap-3">
-      <UiInput label="Learner student ID" :model-value="form.studentId" placeholder="std_…" required
+      <UiInput label="Birth certificate number" :model-value="form.birthCertificateNumber" placeholder="BC12345678"
+        @update:model-value="form.birthCertificateNumber = $event" />
+      <UiInput label="Or learner student ID" :model-value="form.studentId" placeholder="std_…"
         @update:model-value="form.studentId = $event" />
       <UiSelect label="I am the learner's" :model-value="form.relationship"
         :options="[{ value: 'father', label: 'Father' }, { value: 'mother', label: 'Mother' }, { value: 'guardian', label: 'Guardian' }]"
         @update:model-value="form.relationship = $event" />
       <UiButton variant="primary" :loading="saving" @click="link">Send link request</UiButton>
-      <p class="text-xs text-slate-400">The learner approves in the app and shares a 6-digit code you enter after signing in.</p>
+      <UiButton variant="ghost" @click="skipToLogin">Skip & create learner on my dashboard after sign in</UiButton>
+      <p class="text-xs text-slate-400">You can also create new learner accounts and reset their passwords directly on your parent dashboard.</p>
     </div>
   </UiCard>
 </template>
