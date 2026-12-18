@@ -8,11 +8,12 @@ import StatCard from '@/components/domain/StatCard.vue'
 import PaymentReadinessCards from '@/components/domain/PaymentReadinessCards.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
+import UiErrorState from '@/components/ui/UiErrorState.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 
 const auth = useAuthStore()
 const inst = useInstitutionStore()
-const { institution, branches, readiness, loading } = storeToRefs(inst)
+const { institution, branches, readiness, loading, error } = storeToRefs(inst)
 
 onMounted(() => {
   if (auth.hasInstitution) {
@@ -63,6 +64,11 @@ const shortcuts = computed(() => {
       :subtitle="auth.hasInstitution ? `${inst.name} · ${auth.portal} portal` : `${auth.portal} portal · No active school linked`"
     />
     <UiSkeleton v-if="auth.hasInstitution && loading && !institution" :lines="4" />
+    <UiErrorState
+      v-else-if="auth.hasInstitution && error && !institution"
+      :message="error"
+      @retry="() => { void inst.fetchCore(); void inst.fetchReadiness() }"
+    />
     <div v-else class="space-y-4">
       <UiAlert v-if="!auth.hasInstitution && auth.portal === 'student'" tone="info">
         You are not currently linked to an active school. Current classwork and attendance are unavailable,

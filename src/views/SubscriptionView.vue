@@ -11,6 +11,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
+import UiErrorState from '@/components/ui/UiErrorState.vue'
 
 const PENDING_STUDENT_KEY = 'cbcpoint.subStudent'
 const PENDING_AMOUNT_KEY = 'cbcpoint.subAmount'
@@ -56,6 +57,12 @@ async function startPaystackCheckout() {
     return
   }
   paying.value = true
+  ui.startActivity({
+    stage: 'loading',
+    eventName: 'Initiating payment',
+    title: 'Initiating subscription payment…',
+    message: `Preparing Paystack checkout for ${amount} ${currency.value}.`,
+  })
   try {
     if (studentId.value) sessionStorage.setItem(PENDING_STUDENT_KEY, studentId.value)
     else sessionStorage.removeItem(PENDING_STUDENT_KEY)
@@ -65,12 +72,32 @@ async function startPaystackCheckout() {
       token.value ?? undefined,
     )
     if (!init.authorizationUrl) {
-      ui.notify('error', 'Paystack checkout is not available right now.')
+      ui.failActivity({
+        eventName: 'Initiating payment',
+        title: 'Checkout unavailable',
+        message: 'Paystack checkout is not available right now.',
+        onRetry: () => {
+          void startPaystackCheckout()
+        },
+      })
       return
     }
+    ui.startActivity({
+      stage: 'awaiting',
+      eventName: 'Awaiting payment',
+      title: 'Redirecting to Paystack…',
+      message: 'Complete your payment securely on Paystack. You will return here for verification.',
+    })
     window.location.href = init.authorizationUrl
   } catch (err) {
-    ui.notify('error', (err as Error).message)
+    ui.failActivity({
+      eventName: 'Initiating payment',
+      title: 'Payment initiation failed',
+      message: (err as Error).message,
+      onRetry: () => {
+        void startPaystackCheckout()
+      },
+    })
   } finally {
     paying.value = false
   }
@@ -79,6 +106,13 @@ async function startPaystackCheckout() {
 /** Step 2: Paystack redirected back — verify the reference and credit the ledger. */
 async function finalizePaystackReturn(reference: string) {
   finalizing.value = true
+  ui.startActivity({
+    stage: 'verifying',
+    eventName: 'Verifying payment',
+    title: 'Verifying subscription payment…',
+    message: 'Confirming your Paystack transaction and crediting the subscription ledger.',
+    detail: `Ref: ${reference}`,
+  })
   try {
     await status.reload()
     const pendingStudent = sessionStorage.getItem(PENDING_STUDENT_KEY) ?? undefined
@@ -96,14 +130,30 @@ async function finalizePaystackReturn(reference: string) {
     sessionStorage.removeItem(PENDING_STUDENT_KEY)
     sessionStorage.removeItem(PENDING_AMOUNT_KEY)
     const n = (res.payment.allocations as unknown[]).length
-    ui.notify('success', n > 0 ? `Payment applied to ${n} month(s).` : 'Payment recorded.')
     await status.reload()
-    if (!auth.isAuthenticated && status.data.value?.canLogin) {
-      ui.notify('success', 'Subscription active — you can sign in now.')
-      void router.push({ name: 'login' })
-    }
+    ui.succeedActivity({
+      eventName: 'Verifying payment',
+      title: 'Payment successful',
+      message: n > 0 ? `Payment verified and applied to ${n} month(s).` : 'Subscription payment verified and recorded.',
+      detail: `Ref: ${reference}`,
+      primaryLabel: !auth.isAuthenticated && status.data.value?.canLogin ? 'Sign in now' : 'Done',
+      showDashboardOnSuccess: auth.isAuthenticated,
+      onPrimary: () => {
+        if (!auth.isAuthenticated && status.data.value?.canLogin) {
+          void router.push({ name: 'login' })
+        }
+      },
+    })
   } catch (err) {
-    ui.notify('error', (err as Error).message)
+    ui.failActivity({
+      eventName: 'Verifying payment',
+      title: 'Payment verification failed',
+      message: (err as Error).message,
+      detail: `Ref: ${reference}`,
+      onRetry: () => {
+        void finalizePaystackReturn(reference)
+      },
+    })
   } finally {
     finalizing.value = false
     void router.replace({ name: 'subscription', query: studentId.value ? { studentId: studentId.value } : {} })
@@ -143,6 +193,7 @@ watch(studentId, () => {
     <template v-else>
       <UiCard v-if="needsChildChoice" title="Choose a child">
         <div v-if="children.loading.value" class="py-4 text-center text-sm text-slate-400">Loading…</div>
+        <UiErrorState v-else-if="children.error.value" :message="children.error.value" @retry="children.reload()" />
         <div v-else class="space-y-2">
           <RouterLink v-for="c in children.data.value ?? []" :key="String(c.id)"
             :to="{ name: 'subscription', query: { studentId: String(c.id) } }"
@@ -153,13 +204,13 @@ watch(studentId, () => {
           <p v-if="(children.data.value ?? []).length === 0" class="text-sm text-slate-400">No linked children found.</p>
         </div>
       </UiCard>
-      <UiAlert v-if="status.error.value" tone="error">{{ status.error.value }}</UiAlert>
+      <UiErrorState v-if="status.error.value" :message="status.error.value" @retry="status.reload()" />
       <UiCard v-else-if="status.data.value" title="Current status">
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center gap-3">
           <UiBadge :tone="status.data.value.canLogin ? 'green' : 'red'">
             {{ status.data.value.canLogin ? 'Active' : 'Payment required' }}
           </UiBadge>
-          <span class="text-sm text-slate-500">{{ status.data.value.currentPeriod }}</span>
+          <span class="font-mono text-xs text-slate-500">{{ status.data.value.currentPeriod }}</span>
         </div>
         <dl class="mt-3 grid grid-cols-3 gap-2 text-center">
           <div class="min-w-0 rounded-xl bg-slate-50 p-2 sm:p-3">

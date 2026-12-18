@@ -6,6 +6,7 @@ import UiCard from '@/components/ui/UiCard.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
+import UiErrorState from '@/components/ui/UiErrorState.vue'
 
 const period = ref(new Date().toISOString().slice(0, 7))
 const bill = useResource(() => subscriptionsApi.billingPreview(period.value))
@@ -28,7 +29,7 @@ const lines = computed(() => {
         <UiInput label="Month" :model-value="period" type="month" @update:model-value="period = $event" />
         <UiButton variant="secondary" @click="bill.reload()">Load</UiButton>
       </div>
-      <UiAlert v-if="bill.error.value" tone="error">{{ bill.error.value }}</UiAlert>
+      <UiErrorState v-if="bill.error.value" :message="bill.error.value" @retry="bill.reload()" />
       <div v-else-if="bill.data.value">
         <UiAlert v-if="bill.data.value.estimated" tone="info">
           Live email usage is unavailable — showing base + teacher seats only.

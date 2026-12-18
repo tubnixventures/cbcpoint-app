@@ -21,7 +21,8 @@ const list = useResource(() => campusApi.applications(q.value ? { q: q.value } :
     </div>
     <UiCard>
       <UiTable :columns="[{ key: 'applicantFullName', label: 'Applicant' }, { key: 'applicationNumber', label: 'App No' }, { key: 'status', label: 'Status' }]"
-        :rows="list.data.value ?? []" :loading="list.loading.value" empty-text="No applications yet.">
+        :rows="list.data.value ?? []" :loading="list.loading.value" :error="list.error.value" empty-text="No applications yet."
+        @retry="list.reload()">
         <template #cell-status="{ value }">
           <UiBadge :tone="value === 'enrolled' ? 'green' : value === 'offered' ? 'blue' : 'amber'">{{ value }}</UiBadge>
         </template>

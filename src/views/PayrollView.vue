@@ -32,7 +32,8 @@ function reloadAll() {
     <div>
       <UiCard v-if="tab === 'runs'">
         <UiTable :columns="[{ key: 'periodMonth', label: 'Period' }, { key: 'status', label: 'Status' }, { key: 'totalNet', label: 'Net pay' }]"
-          :rows="runs.data.value ?? []" :loading="runs.loading.value" empty-text="No payroll runs yet.">
+          :rows="runs.data.value ?? []" :loading="runs.loading.value" :error="runs.error.value" empty-text="No payroll runs yet."
+          @retry="runs.reload()">
           <template #cell-status="{ value }">
             <UiBadge :tone="value === 'paid' ? 'green' : 'amber'">{{ value }}</UiBadge>
           </template>
@@ -40,7 +41,8 @@ function reloadAll() {
       </UiCard>
       <UiCard v-else>
         <UiTable :columns="[{ key: 'staffId', label: 'Staff' }, { key: 'periodMonth', label: 'Period' }, { key: 'netPay', label: 'Net pay' }]"
-          :rows="payslips.data.value ?? []" :loading="payslips.loading.value" empty-text="No payslips yet." />
+          :rows="payslips.data.value ?? []" :loading="payslips.loading.value" :error="payslips.error.value" empty-text="No payslips yet."
+          @retry="payslips.reload()" />
       </UiCard>
     </div>
   </div>

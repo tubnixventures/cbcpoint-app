@@ -38,11 +38,13 @@ function reloadAll() {
     <div>
       <UiCard v-if="tab === 'roles'">
         <UiTable :columns="[{ key: 'name', label: 'Role' }, { key: 'code', label: 'Code' }, { key: 'description', label: 'Description' }]"
-          :rows="roles.data.value ?? []" :loading="roles.loading.value" empty-text="No roles found." />
+          :rows="roles.data.value ?? []" :loading="roles.loading.value" :error="roles.error.value" empty-text="No roles found."
+          @retry="roles.reload()" />
       </UiCard>
       <UiCard v-if="tab === 'memberships'">
         <UiTable :columns="[{ key: 'userId', label: 'User' }, { key: 'accountType', label: 'Portal' }, { key: 'status', label: 'Status' }]"
-          :rows="memberships.data.value ?? []" :loading="memberships.loading.value" empty-text="No memberships found.">
+          :rows="memberships.data.value ?? []" :loading="memberships.loading.value" :error="memberships.error.value" empty-text="No memberships found."
+          @retry="memberships.reload()">
           <template #cell-status="{ value }">
             <UiBadge :tone="value === 'active' ? 'green' : 'slate'">{{ value }}</UiBadge>
           </template>
@@ -50,7 +52,8 @@ function reloadAll() {
       </UiCard>
       <UiCard v-if="tab === 'audit'">
         <UiTable :columns="[{ key: 'action', label: 'Action' }, { key: 'resourceType', label: 'Resource' }, { key: 'createdAt', label: 'When' }]"
-          :rows="audit.data.value ?? []" :loading="audit.loading.value" empty-text="No audit entries found.">
+          :rows="audit.data.value ?? []" :loading="audit.loading.value" :error="audit.error.value" empty-text="No audit entries found."
+          @retry="audit.reload()">
           <template #cell-createdAt="{ row }">{{ cell(row, 'createdAt').slice(0, 16).replace('T', ' ') }}</template>
         </UiTable>
       </UiCard>

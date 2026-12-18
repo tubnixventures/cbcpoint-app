@@ -223,16 +223,16 @@ function sectionId(title: string): string {
       <!-- Hero -->
       <div class="border-b border-slate-200 bg-gradient-to-b from-brand-900 via-brand-800 to-brand-700 text-white">
         <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
-          <p class="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-brand-100">
+          <p class="text-xs font-semibold uppercase tracking-widest text-brand-200">
             {{ page.eyebrow }}
           </p>
-          <h1 class="mt-4 max-w-3xl text-3xl font-bold tracking-tight sm:text-5xl">{{ page.title }}</h1>
+          <h1 class="mt-3 max-w-3xl font-display text-3xl font-bold tracking-tight sm:text-5xl">{{ page.title }}</h1>
           <p class="mt-4 max-w-2xl text-base leading-7 text-brand-100 sm:text-lg sm:leading-8">{{ page.intro }}</p>
           <p v-if="page.updated" class="mt-4 text-sm font-medium text-brand-200">{{ page.updated }}</p>
           <dl v-if="page.stats?.length" class="mt-8 grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-3">
             <div v-for="stat in page.stats" :key="stat.label" class="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm">
               <dt class="order-2 mt-1 text-xs font-medium text-brand-200">{{ stat.label }}</dt>
-              <dd class="text-lg font-bold text-white">{{ stat.value }}</dd>
+              <dd class="font-display text-lg font-bold text-white">{{ stat.value }}</dd>
             </div>
           </dl>
         </div>
@@ -276,7 +276,7 @@ function sectionId(title: string): string {
 
       <!-- Document pages: sticky contents + numbered article -->
       <div v-else class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
-        <div class="grid gap-8 lg:grid-cols-[240px_1fr]">
+        <div class="grid gap-8 lg:grid-cols-[240px_minmax(0,1fr)]">
           <aside class="hidden lg:block">
             <nav aria-label="On this page" class="sticky top-24 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <p class="px-2 text-xs font-bold uppercase tracking-widest text-slate-400">On this page</p>

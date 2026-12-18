@@ -38,17 +38,24 @@ const { values, errors, submitting, submit } = useForm(onboardInstitutionSchema,
 })
 
 async function onboard() {
-  try {
-    const res = await submit(async (data) => institutionsApi.onboardWithToken(data, token))
-    if (res) {
-      sessionStorage.removeItem('cbcpoint.onboarding')
-      sessionStorage.removeItem('cbcpoint.signupRole')
-      ui.notify('success', 'School created. Sign in as its owner.')
-      void router.push({ name: 'login' })
-    }
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  }
+  await submit(async (data) =>
+    ui.runActivity(
+      {
+        eventName: 'Setting up school',
+        loadingTitle: 'Setting up school…',
+        loadingMessage: `Creating portal for ${String(data.name || 'your school')}.`,
+        successTitle: 'School created',
+        successMessage: 'Your school portal is ready. Sign in as its owner.',
+        primaryLabel: 'Go to sign in',
+        onPrimary: () => {
+          sessionStorage.removeItem('cbcpoint.onboarding')
+          sessionStorage.removeItem('cbcpoint.signupRole')
+          void router.push({ name: 'login' })
+        },
+      },
+      async () => institutionsApi.onboardWithToken(data, token),
+    ),
+  )
 }
 </script>
 

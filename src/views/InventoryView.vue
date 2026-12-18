@@ -21,7 +21,8 @@ const list = useResource(() => campusApi.inventoryItems(q.value ? { q: q.value }
     </div>
     <UiCard>
       <UiTable :columns="[{ key: 'name', label: 'Item' }, { key: 'sku', label: 'SKU' }, { key: 'quantity', label: 'Stock' }, { key: 'category', label: 'Category' }]"
-        :rows="list.data.value ?? []" :loading="list.loading.value" empty-text="No inventory items yet.">
+        :rows="list.data.value ?? []" :loading="list.loading.value" :error="list.error.value" empty-text="No inventory items yet."
+        @retry="list.reload()">
         <template #cell-quantity="{ value }">
           <UiBadge :tone="Number(value) > 0 ? 'green' : 'red'">{{ value }}</UiBadge>
         </template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { authApi } from '@/api/modules/auth'
 import { useUiStore } from '@/stores/ui'
 import UiCard from '@/components/ui/UiCard.vue'
@@ -8,6 +8,7 @@ import UiInput from '@/components/ui/UiInput.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
 
+const route = useRoute()
 const router = useRouter()
 const ui = useUiStore()
 const step = ref<'request' | 'confirm'>('request')
@@ -18,31 +19,52 @@ const busy = ref(false)
 const message = ref<string | null>(null)
 const failure = ref<string | null>(null)
 
+onMounted(() => {
+  const qEmail = route.query.email
+  if (typeof qEmail === 'string' && qEmail.trim()) email.value = qEmail.trim()
+})
+
 async function request() {
   busy.value = true
   failure.value = null
-  try {
-    await authApi.requestPasswordReset(email.value.trim())
+  const res = await ui.runActivity(
+    {
+      eventName: 'Sending password reset code',
+      loadingTitle: 'Sending reset code…',
+      loadingMessage: `Dispatching a one-time code to ${email.value.trim()}.`,
+      successTitle: 'Reset code sent',
+      successMessage: 'Check your email inbox for your one-time password reset code.',
+      primaryLabel: 'Enter code',
+    },
+    async () => authApi.requestPasswordReset(email.value.trim()),
+  )
+  busy.value = false
+  if (res !== null) {
     message.value = 'If that email exists, a reset code is on its way.'
     step.value = 'confirm'
-  } catch (err) {
-    failure.value = (err as Error).message
-  } finally {
-    busy.value = false
   }
 }
 
 async function confirm() {
   busy.value = true
   failure.value = null
-  try {
-    await authApi.confirmPasswordReset({ email: email.value.trim(), code: code.value.trim(), newPassword: newPassword.value })
-    ui.notify('success', 'Password reset. Please sign in.')
+  const res = await ui.runActivity(
+    {
+      eventName: 'Resetting password',
+      loadingTitle: 'Updating password…',
+      loadingMessage: 'Securing your account with the new password.',
+      successTitle: 'Password reset successful',
+      successMessage: 'Your password has been updated. You can now sign in with your new password.',
+      primaryLabel: 'Go to sign in',
+      onPrimary: () => {
+        void router.push({ name: 'login' })
+      },
+    },
+    async () => authApi.confirmPasswordReset({ email: email.value.trim(), code: code.value.trim(), newPassword: newPassword.value }),
+  )
+  busy.value = false
+  if (res !== null) {
     void router.push({ name: 'login' })
-  } catch (err) {
-    failure.value = (err as Error).message
-  } finally {
-    busy.value = false
   }
 }
 </script>

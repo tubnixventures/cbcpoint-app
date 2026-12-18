@@ -15,6 +15,7 @@ import UiSelect from '@/components/ui/UiSelect.vue'
 import UiTabs from '@/components/ui/UiTabs.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
+import UiErrorState from '@/components/ui/UiErrorState.vue'
 
 const auth = useAuthStore()
 const ui = useUiStore()
@@ -57,12 +58,20 @@ async function create() {
   }
   saving.value = true
   try {
-    await mailApi.createMailbox({ institutionId: iid(), ...form })
-    ui.notify('success', 'Mailbox created')
-    showCreate.value = false
-    reloadAll()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
+    const res = await ui.runActivity(
+      {
+        eventName: 'Creating mailbox',
+        loadingTitle: 'Creating mailbox…',
+        loadingMessage: `Provisioning ${form.address}.`,
+        successTitle: 'Mailbox created',
+        successMessage: `${form.address} is ready to send and receive school email.`,
+      },
+      async () => mailApi.createMailbox({ institutionId: iid(), ...form }),
+    )
+    if (res) {
+      showCreate.value = false
+      reloadAll()
+    }
   } finally {
     saving.value = false
   }
@@ -91,9 +100,12 @@ async function create() {
       </div>
     </div>
 
-    <UiAlert v-if="list.error.value && tab === 'mine'" tone="error">
-      {{ list.error.value }} Is the email service running?
-    </UiAlert>
+    <UiErrorState
+      v-if="list.error.value && tab === 'mine'"
+      title="Could not load mailboxes"
+      :message="`${list.error.value} Is the email service running?`"
+      @retry="list.reload()"
+    />
     <UiCard v-else-if="tab === 'mine'">
       <UiTable
         :columns="[{ key: 'address', label: 'Address' }, { key: 'displayName', label: 'Name' }, { key: 'status', label: 'Status' }]"
@@ -124,7 +136,9 @@ async function create() {
           ]"
           :rows="rowsOf(auditList.data.value)"
           :loading="auditList.loading.value"
+          :error="auditList.error.value"
           empty-text="No staff mailboxes found."
+          @retry="auditList.reload()"
         >
           <template #cell-ownerName="{ row }">
             {{ row.ownerName ?? row.staffName ?? row.displayName ?? '—' }}

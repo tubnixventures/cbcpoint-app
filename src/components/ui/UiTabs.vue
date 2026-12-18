@@ -5,7 +5,7 @@ const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>()
 </script>
 
 <template>
-  <div class="flex max-w-full min-w-0 gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1" role="tablist">
+  <div class="flex w-full min-w-0 max-w-full gap-1 overflow-x-auto overscroll-x-contain rounded-xl bg-slate-100 p-1 sm:w-auto" role="tablist">
     <button
       v-for="t in tabs"
       :key="t.id"

@@ -143,11 +143,17 @@ export const onboardInstitutionSchema = z.object({
   phone: z.string().min(7, 'Enter a valid phone number'),
 })
 
+const birthCertRegex = /^[A-Za-z0-9/-]{6,30}$/
+
 export const studentSchema = z
   .object({
-    admissionNumber: z.string().min(2, 'Admission number is required'),
-    fullName: z.string().min(2, 'Full name is required'),
-    birthCertificateNumber: z.string().min(4, 'Birth certificate number is required'),
+    birthCertificateNumber: z
+      .string()
+      .trim()
+      .min(6, 'Birth certificate number is required (min 6 characters)')
+      .regex(birthCertRegex, 'Enter a valid birth certificate number (letters, numbers, or - / only)'),
+    admissionNumber: z.string().trim().optional().or(z.literal('')),
+    fullName: z.string().trim().min(2, 'Full name is required'),
     email: z.string().email('Enter a valid email address').optional().or(z.literal('')),
     dateOfBirth: z.string().min(4, 'Date of birth is required'),
     gender: z.enum(['M', 'F', 'Other']),

@@ -41,7 +41,8 @@ function reloadAll() {
     <div>
       <UiCard v-if="tab === 'meals'">
         <UiTable :columns="[{ key: 'cardNumber', label: 'Card' }, { key: 'balance', label: 'Balance' }, { key: 'status', label: 'Status' }]"
-          :rows="cards.data.value ?? []" :loading="cards.loading.value" empty-text="No meal cards yet.">
+          :rows="cards.data.value ?? []" :loading="cards.loading.value" :error="cards.error.value" empty-text="No meal cards yet."
+          @retry="cards.reload()">
           <template #cell-status="{ value }">
             <UiBadge :tone="value === 'active' ? 'green' : 'amber'">{{ value }}</UiBadge>
           </template>
@@ -49,15 +50,18 @@ function reloadAll() {
       </UiCard>
       <UiCard v-if="tab === 'taps'">
         <UiTable :columns="[{ key: 'mealSession', label: 'Session' }, { key: 'mealPrice', label: 'Price' }, { key: 'servedAt', label: 'Served' }]"
-          :rows="taps.data.value ?? []" :loading="taps.loading.value" empty-text="No dining taps yet." />
+          :rows="taps.data.value ?? []" :loading="taps.loading.value" :error="taps.error.value" empty-text="No dining taps yet."
+          @retry="taps.reload()" />
       </UiCard>
       <UiCard v-if="tab === 'passes'">
         <UiTable :columns="[{ key: 'studentId', label: 'Student' }, { key: 'passType', label: 'Type' }, { key: 'status', label: 'Status' }]"
-          :rows="passes.data.value ?? []" :loading="passes.loading.value" empty-text="No gate passes yet." />
+          :rows="passes.data.value ?? []" :loading="passes.loading.value" :error="passes.error.value" empty-text="No gate passes yet."
+          @retry="passes.reload()" />
       </UiCard>
       <UiCard v-if="tab === 'logs'">
         <UiTable :columns="[{ key: 'studentId', label: 'Student' }, { key: 'direction', label: 'Direction' }, { key: 'createdAt', label: 'When' }]"
-          :rows="logs.data.value ?? []" :loading="logs.loading.value" empty-text="No gate logs yet." />
+          :rows="logs.data.value ?? []" :loading="logs.loading.value" :error="logs.error.value" empty-text="No gate logs yet."
+          @retry="logs.reload()" />
       </UiCard>
     </div>
   </div>

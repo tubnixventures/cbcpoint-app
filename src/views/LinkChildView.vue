@@ -23,19 +23,29 @@ async function link() {
   }
   saving.value = true
   try {
-    await peopleApi.linkBootstrap(
+    await ui.runActivity(
       {
-        ...(form.studentId.trim() ? { studentId: form.studentId.trim() } : {}),
-        ...(form.birthCertificateNumber.trim() ? { birthCertificateNumber: form.birthCertificateNumber.trim() } : {}),
-        relationship: form.relationship,
+        eventName: 'Linking learner',
+        loadingTitle: 'Linking learner…',
+        loadingMessage: 'Sending guardian link request for learner verification.',
+        successTitle: 'Link request sent',
+        successMessage: 'Sign in to manage your learners and view updates.',
+        primaryLabel: 'Go to sign in',
+        onPrimary: () => {
+          sessionStorage.removeItem('cbcpoint.signupRole')
+          void router.push({ name: 'login' })
+        },
       },
-      token,
+      async () =>
+        peopleApi.linkBootstrap(
+          {
+            ...(form.studentId.trim() ? { studentId: form.studentId.trim() } : {}),
+            ...(form.birthCertificateNumber.trim() ? { birthCertificateNumber: form.birthCertificateNumber.trim() } : {}),
+            relationship: form.relationship,
+          },
+          token,
+        ),
     )
-    sessionStorage.removeItem('cbcpoint.signupRole')
-    ui.notify('success', 'Request sent. Sign in to manage your learners.')
-    void router.push({ name: 'login' })
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
   } finally {
     saving.value = false
   }

@@ -9,7 +9,7 @@ const titles: Record<string, string> = { mpesa: 'M-Pesa', paystack: 'Paystack', 
 </script>
 
 <template>
-  <div class="grid gap-3 sm:grid-cols-3">
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
     <UiCard v-for="r in readiness" :key="r.gateway" :title="titles[r.gateway] ?? r.gateway">
       <div class="flex items-center gap-2">
         <UiBadge :tone="r.ready ? 'green' : 'amber'">{{ r.ready ? 'Ready' : 'Keys missing' }}</UiBadge>

@@ -20,7 +20,8 @@ const routes = useResource(() => campusApi.transportRoutes(q.value ? { q: q.valu
     </div>
     <UiCard>
       <UiTable :columns="[{ key: 'name', label: 'Route' }, { key: 'vehicleRegistration', label: 'Vehicle' }, { key: 'stops', label: 'Stops' }]"
-        :rows="routes.data.value ?? []" :loading="routes.loading.value" empty-text="No transport routes yet.">
+        :rows="routes.data.value ?? []" :loading="routes.loading.value" :error="routes.error.value" empty-text="No transport routes yet."
+        @retry="routes.reload()">
         <template #cell-stops="{ row }">{{ Array.isArray(row.stops) ? row.stops.length : cell(row, 'stops') }}</template>
       </UiTable>
     </UiCard>

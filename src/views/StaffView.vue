@@ -35,12 +35,20 @@ async function onboard() {
   }
   saving.value = true
   try {
-    await peopleApi.onboardStaff({ ...form })
-    ui.notify('success', 'Staff onboarded')
-    showOnboard.value = false
-    void directory.reload()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
+    const res = await ui.runActivity(
+      {
+        eventName: 'Onboarding staff member',
+        loadingTitle: 'Onboarding staff member…',
+        loadingMessage: `Creating staff profile for ${form.fullName}.`,
+        successTitle: 'Staff member onboarded',
+        successMessage: `${form.fullName} has been added to the staff directory.`,
+      },
+      async () => peopleApi.onboardStaff({ ...form }),
+    )
+    if (res) {
+      showOnboard.value = false
+      void directory.reload()
+    }
   } finally {
     saving.value = false
   }
@@ -63,7 +71,8 @@ async function onboard() {
     <div>
       <UiCard v-if="tab === 'directory'">
         <UiTable :columns="[{ key: 'fullName', label: 'Name' }, { key: 'jobTitle', label: 'Title' }, { key: 'staffCode', label: 'Code' }, { key: 'status', label: 'Status' }]"
-          :rows="directory.data.value ?? []" :loading="directory.loading.value" empty-text="No staff yet.">
+          :rows="directory.data.value ?? []" :loading="directory.loading.value" :error="directory.error.value" empty-text="No staff yet."
+          @retry="directory.reload()">
           <template #cell-status="{ value }">
             <UiBadge :tone="value === 'active' ? 'green' : 'slate'">{{ value }}</UiBadge>
           </template>
@@ -71,7 +80,8 @@ async function onboard() {
       </UiCard>
       <UiCard v-else>
         <UiTable :columns="[{ key: 'staffId', label: 'Staff' }, { key: 'leaveType', label: 'Type' }, { key: 'status', label: 'Status' }]"
-          :rows="leaves.data.value ?? []" :loading="leaves.loading.value" empty-text="No leave requests yet." />
+          :rows="leaves.data.value ?? []" :loading="leaves.loading.value" :error="leaves.error.value" empty-text="No leave requests yet."
+          @retry="leaves.reload()" />
       </UiCard>
     </div>
     <UiModal v-if="showOnboard" title="Onboard staff" @close="showOnboard = false">

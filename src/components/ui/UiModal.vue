@@ -15,11 +15,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 
 <template>
   <div class="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6" role="dialog" aria-modal="true">
-    <div class="absolute inset-0 bg-slate-900/50" @click="emit('close')" />
-    <div class="relative max-h-[90vh] w-full max-w-lg overflow-x-hidden overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl sm:rounded-2xl sm:p-6">
+    <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px]" @click="emit('close')" />
+    <div class="animate-pop-in relative max-h-[90vh] w-full max-w-lg overflow-x-hidden overflow-y-auto rounded-t-2xl border border-slate-200 bg-white p-4 shadow-xl sm:rounded-2xl sm:p-6">
       <div class="mb-4 flex items-start justify-between gap-3">
-        <h2 class="min-w-0 break-words text-base font-semibold text-slate-900">{{ title }}</h2>
-        <button class="btn-ghost -mr-2 -mt-2 shrink-0 px-2 py-1 text-lg leading-none" aria-label="Close" @click="emit('close')">×</button>
+        <h2 class="min-w-0 break-words text-base font-bold text-slate-900">{{ title }}</h2>
+        <button class="btn-ghost -mr-2 -mt-2 shrink-0 p-1.5" aria-label="Close" @click="emit('close')">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+          </svg>
+        </button>
       </div>
       <slot />
       <div v-if="$slots.footer" class="mt-5 flex flex-wrap justify-end gap-2">

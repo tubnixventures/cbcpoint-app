@@ -35,11 +35,26 @@ async function link() {
   }
   saving.value = true
   try {
-    await institutionsApi.onboardGuardian({ email: form.email, fullName: form.fullName, phone: form.phone || undefined, studentIds })
-    ui.notify('success', 'Guardian linked')
-    showLink.value = false
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
+    const res = await ui.runActivity(
+      {
+        eventName: 'Linking guardian',
+        loadingTitle: 'Linking guardian…',
+        loadingMessage: `Connecting ${form.fullName} to ${studentIds.length} learner account(s).`,
+        successTitle: 'Guardian linked',
+        successMessage: `${form.fullName} is now linked to the selected learners.`,
+      },
+      async () =>
+        institutionsApi.onboardGuardian({
+          email: form.email,
+          fullName: form.fullName,
+          phone: form.phone || undefined,
+          studentIds,
+        }),
+    )
+    if (res) {
+      showLink.value = false
+      reloadAll()
+    }
   } finally {
     saving.value = false
   }
@@ -62,11 +77,13 @@ async function link() {
     <div>
       <UiCard v-if="tab === 'consents'">
         <UiTable :columns="[{ key: 'title', label: 'Form' }, { key: 'category', label: 'Category' }, { key: 'status', label: 'Status' }]"
-          :rows="consents.data.value ?? []" :loading="consents.loading.value" empty-text="No consent forms yet." />
+          :rows="consents.data.value ?? []" :loading="consents.loading.value" :error="consents.error.value" empty-text="No consent forms yet."
+          @retry="consents.reload()" />
       </UiCard>
       <UiCard v-else>
         <UiTable :columns="[{ key: 'fullName', label: 'Delegate' }, { key: 'relationship', label: 'Relation' }, { key: 'phone', label: 'Phone' }]"
-          :rows="pickups.data.value ?? []" :loading="pickups.loading.value" empty-text="No pickup delegates yet." />
+          :rows="pickups.data.value ?? []" :loading="pickups.loading.value" :error="pickups.error.value" empty-text="No pickup delegates yet."
+          @retry="pickups.reload()" />
       </UiCard>
     </div>
     <UiModal v-if="showLink" title="Link guardian" @close="showLink = false">

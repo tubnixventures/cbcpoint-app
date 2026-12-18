@@ -36,6 +36,7 @@ const searchFilters = reactive({
 const searchResults = ref<Record<string, unknown>[]>([])
 const searching = ref(false)
 const hasSearched = ref(false)
+const searchError = ref<string | null>(null)
 
 async function loadCurrent() {
   if (!auth.hasInstitution) return
@@ -52,13 +53,14 @@ async function loadCurrent() {
 async function runSearch() {
   searching.value = true
   hasSearched.value = true
+  searchError.value = null
   try {
     const query = Object.fromEntries(
       Object.entries(searchFilters).filter(([, v]) => String(v).trim() !== ''),
     ) as Record<string, string>
     searchResults.value = await institutionsApi.search(query)
   } catch (err) {
-    ui.notify('error', (err as Error).message)
+    searchError.value = (err as Error).message
     searchResults.value = []
   } finally {
     searching.value = false
@@ -93,15 +95,20 @@ const { values, errors, submitting, submit } = useForm(onboardInstitutionSchema,
 })
 
 async function onboard() {
-  try {
-    const res = await submit(async (data) => institutionsApi.onboard(data))
-    if (res) {
-      ui.notify('success', 'School onboarded. Switch to the new portal to continue.')
-      void loadCurrent()
-    }
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  }
+  await submit(async (data) => {
+    const res = await ui.runActivity(
+      {
+        eventName: 'Onboarding school',
+        loadingTitle: 'Onboarding school…',
+        loadingMessage: `Registering ${String(data.name || 'new school')} portal.`,
+        successTitle: 'School onboarded',
+        successMessage: 'School onboarded. Switch to the new portal to continue.',
+      },
+      async () => institutionsApi.onboard(data),
+    )
+    if (res) void loadCurrent()
+    return res
+  })
 }
 
 function formatLocation(row: Record<string, unknown>): string {
@@ -199,7 +206,9 @@ function formatLocation(row: Record<string, unknown>): string {
           ]"
           :rows="searchResults"
           :loading="searching"
+          :error="searchError"
           :empty-text="hasSearched ? 'No institutions match your search criteria.' : 'Use filters above to search schools.'"
+          @retry="runSearch"
         >
           <template #cell-location="{ row }">{{ formatLocation(row) }}</template>
           <template #cell-verificationStatus="{ value }">

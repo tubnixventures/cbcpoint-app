@@ -7,6 +7,7 @@ import { useResource, cell } from '@/composables/useResource'
 import { validateKenyaLocation } from '@/data/kenyaAdmin'
 import PageHeader from '@/components/domain/PageHeader.vue'
 import AvatarUploader from '@/components/domain/AvatarUploader.vue'
+import ConfirmModal from '@/components/domain/ConfirmModal.vue'
 import KenyaLocationFields from '@/components/domain/KenyaLocationFields.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiInput from '@/components/ui/UiInput.vue'
@@ -52,6 +53,7 @@ watchEffect(() => {
 const pw = reactive({ currentPassword: '', newPassword: '' })
 const saving = ref(false)
 const pwMsg = ref<string | null>(null)
+const revokeId = ref<string | null>(null)
 const sessions = useResource(() => authApi.sessions())
 
 async function saveProfile() {
@@ -71,57 +73,77 @@ async function saveProfile() {
     }
   }
   saving.value = true
-  try {
-    const payload: Record<string, unknown> = {
-      fullName: profileForm.fullName,
-      ...(profileForm.email ? { email: profileForm.email } : {}),
-      ...(!isStudent && profileForm.phone ? { phone: profileForm.phone } : {}),
-      ...(profileForm.birthCertificateNumber ? { birthCertificateNumber: profileForm.birthCertificateNumber } : {}),
-      ...(profileForm.region ? { region: profileForm.region } : {}),
-      ...(profileForm.county ? { county: profileForm.county } : {}),
-      ...(profileForm.constituency ? { constituency: profileForm.constituency } : {}),
-      ...(profileForm.ward ? { ward: profileForm.ward } : {}),
-      ...(profileForm.village ? { village: profileForm.village } : {}),
-    }
-    if (profileForm.region && profileForm.county && profileForm.constituency && profileForm.ward) {
-      payload.location = {
-        region: profileForm.region,
-        county: profileForm.county,
-        constituency: profileForm.constituency,
-        ward: profileForm.ward,
-        village: profileForm.village,
-      }
-    }
-    await authApi.updateProfile(payload)
-    await auth.fetchProfile()
-    ui.notify('success', 'Profile & location updated')
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  } finally {
-    saving.value = false
+  const payload: Record<string, unknown> = {
+    fullName: profileForm.fullName,
+    ...(profileForm.email ? { email: profileForm.email } : {}),
+    ...(!isStudent && profileForm.phone ? { phone: profileForm.phone } : {}),
+    ...(profileForm.birthCertificateNumber ? { birthCertificateNumber: profileForm.birthCertificateNumber } : {}),
+    ...(profileForm.region ? { region: profileForm.region } : {}),
+    ...(profileForm.county ? { county: profileForm.county } : {}),
+    ...(profileForm.constituency ? { constituency: profileForm.constituency } : {}),
+    ...(profileForm.ward ? { ward: profileForm.ward } : {}),
+    ...(profileForm.village ? { village: profileForm.village } : {}),
   }
+  if (profileForm.region && profileForm.county && profileForm.constituency && profileForm.ward) {
+    payload.location = {
+      region: profileForm.region,
+      county: profileForm.county,
+      constituency: profileForm.constituency,
+      ward: profileForm.ward,
+      village: profileForm.village,
+    }
+  }
+  await ui.runActivity(
+    {
+      eventName: 'Updating profile & location',
+      loadingTitle: 'Updating profile…',
+      loadingMessage: 'Saving your profile details and Kenya administrative location.',
+      successTitle: 'Profile updated',
+      successMessage: 'Your profile and location details have been saved.',
+    },
+    async () => {
+      await authApi.updateProfile(payload)
+      await auth.fetchProfile()
+      return true
+    },
+  )
+  saving.value = false
 }
 
 async function changePassword() {
   pwMsg.value = null
-  try {
-    await authApi.changePassword({ ...pw })
+  const res = await ui.runActivity(
+    {
+      eventName: 'Updating password',
+      loadingTitle: 'Updating password…',
+      loadingMessage: 'Checking current password and applying new credentials.',
+      successTitle: 'Password updated',
+      successMessage: 'Your password has been changed.',
+    },
+    async () => authApi.changePassword({ ...pw }),
+  )
+  if (res) {
     pwMsg.value = 'Password changed.'
     pw.currentPassword = ''
     pw.newPassword = ''
-  } catch (err) {
-    pwMsg.value = (err as Error).message
   }
 }
 
-async function revoke(id: string) {
-  try {
-    await authApi.revokeSession(id)
-    ui.notify('success', 'Session revoked')
-    void sessions.reload()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  }
+async function revokeConfirmed() {
+  if (!revokeId.value) return
+  const id = revokeId.value
+  revokeId.value = null
+  const res = await ui.runActivity(
+    {
+      eventName: 'Deleting device session',
+      loadingTitle: 'Revoking device session…',
+      loadingMessage: 'Signing out the selected device.',
+      successTitle: 'Session revoked',
+      successMessage: 'The device session has been removed.',
+    },
+    async () => authApi.revokeSession(id),
+  )
+  if (res) void sessions.reload()
 }
 </script>
 
@@ -146,7 +168,7 @@ async function revoke(id: string) {
             @update:model-value="profileForm.email = $event"
           />
           <UiInput v-if="!isStudent" label="Phone" :model-value="profileForm.phone" @update:model-value="profileForm.phone = $event" />
-          <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+          <div class="border-t border-slate-200 pt-3">
             <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
               Home Location (Region → County → Constituency → Ward & Village)
             </p>
@@ -181,15 +203,29 @@ async function revoke(id: string) {
           </div>
         </UiCard>
         <UiCard title="Signed-in devices" subtitle="Revoke any session you do not recognise.">
-          <UiTable :columns="[{ key: 'deviceLabel', label: 'Device' }, { key: 'lastActiveAt', label: 'Last active' }]"
-            :rows="sessions.data.value ?? []" :loading="sessions.loading.value">
+          <UiTable
+            :columns="[{ key: 'deviceLabel', label: 'Device' }, { key: 'lastActiveAt', label: 'Last active' }]"
+            :rows="sessions.data.value ?? []"
+            :loading="sessions.loading.value"
+            :error="sessions.error.value"
+            @retry="sessions.reload()"
+          >
             <template #cell-lastActiveAt="{ row }">{{ cell(row, 'lastActiveAt').slice(0, 16).replace('T', ' ') }}</template>
             <template #actions="{ row }">
-              <UiButton variant="ghost" @click="revoke(String(row.id))">Revoke</UiButton>
+              <UiButton variant="ghost" @click="revokeId = String(row.id)">Revoke</UiButton>
             </template>
           </UiTable>
         </UiCard>
       </div>
     </div>
+    <ConfirmModal
+      v-if="revokeId"
+      title="Revoke device session?"
+      message="That device will be signed out immediately and will need to sign in again."
+      confirm-label="Delete session"
+      danger
+      @close="revokeId = null"
+      @confirm="revokeConfirmed"
+    />
   </div>
 </template>

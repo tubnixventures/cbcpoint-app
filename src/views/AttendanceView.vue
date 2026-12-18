@@ -44,12 +44,20 @@ async function mark() {
   }
   saving.value = true
   try {
-    await operationsApi.markAttendance({ ...form, entries })
-    ui.notify('success', 'Attendance marked')
-    showMark.value = false
-    void history.reload()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
+    const res = await ui.runActivity(
+      {
+        eventName: 'Marking attendance',
+        loadingTitle: 'Saving attendance…',
+        loadingMessage: `Recording ${entries.length} attendance entries for ${form.date}.`,
+        successTitle: 'Attendance marked',
+        successMessage: `Saved ${entries.length} learner attendance records.`,
+      },
+      async () => operationsApi.markAttendance({ ...form, entries }),
+    )
+    if (res) {
+      showMark.value = false
+      void history.reload()
+    }
   } finally {
     saving.value = false
   }
@@ -76,7 +84,9 @@ async function mark() {
         ]"
         :rows="history.data.value ?? []"
         :loading="history.loading.value"
+        :error="history.error.value"
         empty-text="No attendance records yet."
+        @retry="history.reload()"
       >
         <template #cell-status="{ value }">
           <UiBadge :tone="toneFor(value)">{{ value }}</UiBadge>

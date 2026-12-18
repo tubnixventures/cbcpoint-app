@@ -21,7 +21,8 @@ const list = useResource(() => campusApi.vaultDocuments(q.value ? { q: q.value }
     </div>
     <UiCard>
       <UiTable :columns="[{ key: 'title', label: 'Document' }, { key: 'documentType', label: 'Type' }, { key: 'status', label: 'Status' }]"
-        :rows="list.data.value ?? []" :loading="list.loading.value" empty-text="No vault documents yet.">
+        :rows="list.data.value ?? []" :loading="list.loading.value" :error="list.error.value" empty-text="No vault documents yet."
+        @retry="list.reload()">
         <template #cell-status="{ value }">
           <UiBadge :tone="value === 'verified' ? 'green' : 'slate'">{{ value }}</UiBadge>
         </template>

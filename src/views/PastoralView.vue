@@ -27,12 +27,20 @@ async function record() {
   }
   saving.value = true
   try {
-    await peopleApi.recordPastoral({ ...form, pointsDelta: Number(form.pointsDelta) })
-    ui.notify('success', 'Pastoral record saved')
-    showRecord.value = false
-    void list.reload()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
+    const res = await ui.runActivity(
+      {
+        eventName: 'Saving pastoral record',
+        loadingTitle: 'Saving pastoral record…',
+        loadingMessage: `Logging ${form.category} entry "${form.title}".`,
+        successTitle: 'Pastoral record saved',
+        successMessage: 'The pastoral entry has been recorded.',
+      },
+      async () => peopleApi.recordPastoral({ ...form, pointsDelta: Number(form.pointsDelta) }),
+    )
+    if (res) {
+      showRecord.value = false
+      void list.reload()
+    }
   } finally {
     saving.value = false
   }
@@ -52,7 +60,8 @@ async function record() {
     </div>
     <UiCard>
       <UiTable :columns="[{ key: 'title', label: 'Entry' }, { key: 'category', label: 'Category' }, { key: 'pointsDelta', label: 'Points' }]"
-        :rows="list.data.value ?? []" :loading="list.loading.value" empty-text="No pastoral records yet.">
+        :rows="list.data.value ?? []" :loading="list.loading.value" :error="list.error.value" empty-text="No pastoral records yet."
+        @retry="list.reload()">
         <template #cell-category="{ value }">
           <UiBadge :tone="value === 'merit' ? 'green' : 'amber'">{{ value }}</UiBadge>
         </template>

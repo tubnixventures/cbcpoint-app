@@ -50,40 +50,61 @@ const nextStep = computed(() => nextSteps[String(values.role)] ?? '')
 
 async function register() {
   failure.value = null
-  try {
-    const res = await submit(async (data) => {
-      const clean: Record<string, unknown> = Object.fromEntries(
-        Object.entries(data).filter(([, v]) => v !== '' && v !== undefined),
-      )
-      if (data.role === 'student') {
-        delete clean.phone
-        clean.location = {
-          region: data.region,
-          county: data.county,
-          constituency: data.constituency,
-          ward: data.ward,
-          village: data.village,
-        }
+  await submit(async (data) => {
+    const clean: Record<string, unknown> = Object.fromEntries(
+      Object.entries(data).filter(([, v]) => v !== '' && v !== undefined),
+    )
+    if (data.role === 'student') {
+      delete clean.phone
+      clean.location = {
+        region: data.region,
+        county: data.county,
+        constituency: data.constituency,
+        ward: data.ward,
+        village: data.village,
       }
-      return authApi.register({ ...clean, termsVersion: 'v1-2026-12-16' })
-    })
-    if (!res) return
-    const hasEmail = Boolean(String(values.email ?? '').trim())
-    if (res.onboardingToken && (values.role !== 'student' || hasEmail)) {
-      sessionStorage.setItem('cbcpoint.onboarding', res.onboardingToken)
-      sessionStorage.setItem('cbcpoint.signupRole', String(values.role))
-      ui.notify('success', 'Account created. Verify your email to continue.')
-      void router.push({ name: 'verify-email' })
-      return
     }
-    sessionStorage.removeItem('cbcpoint.onboarding')
-    sessionStorage.removeItem('cbcpoint.signupRole')
-    ui.notify('success', 'Learner account created. Sign in with your birth certificate number.')
-    void router.push({ name: 'login' })
-  } catch (err) {
-    failure.value = (err as Error).message
-  }
+    function handleCreated(created: Awaited<ReturnType<typeof authApi.register>>) {
+      const hasEmail = Boolean(String(data.email ?? '').trim())
+      if (created?.onboardingToken && (data.role !== 'student' || hasEmail)) {
+        sessionStorage.setItem('cbcpoint.onboarding', created.onboardingToken)
+        sessionStorage.setItem('cbcpoint.signupRole', String(data.role))
+        void router.push({ name: 'verify-email' })
+        return
+      }
+      sessionStorage.removeItem('cbcpoint.onboarding')
+      sessionStorage.removeItem('cbcpoint.signupRole')
+      void router.push({ name: 'login' })
+    }
+
+    const created = await ui.runActivity(
+      {
+        eventName: 'Creating account',
+        loadingTitle: 'Creating account…',
+        loadingMessage:
+          data.role === 'student'
+            ? 'Registering learner profile with birth certificate and home location.'
+            : 'Setting up your CBCPoint account.',
+        successTitle: 'Account created',
+        successMessage:
+          data.role === 'student' && !String(data.email ?? '').trim()
+            ? 'Your learner account is ready. Sign in with your birth certificate number.'
+            : 'Account created successfully.',
+        primaryLabel: 'Continue',
+        onPrimary: () => {
+          if (lastCreated) handleCreated(lastCreated)
+        },
+      },
+      async () => {
+        const result = await authApi.register({ ...clean, termsVersion: 'v1-2026-12-16' })
+        lastCreated = result
+        return result
+      },
+    )
+    return created
+  }).catch(() => null)
 }
+let lastCreated: Awaited<ReturnType<typeof authApi.register>> | null = null
 </script>
 
 <template>

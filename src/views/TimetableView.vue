@@ -33,13 +33,15 @@ function reloadAll() {
     <div>
       <UiCard v-if="tab === 'schedule'">
         <UiTable :columns="[{ key: 'dayOfWeek', label: 'Day' }, { key: 'startTime', label: 'Starts' }, { key: 'endTime', label: 'Ends' }, { key: 'subjectId', label: 'Subject' }]"
-          :rows="schedule.data.value ?? []" :loading="schedule.loading.value" empty-text="No scheduled lessons yet.">
+          :rows="schedule.data.value ?? []" :loading="schedule.loading.value" :error="schedule.error.value" empty-text="No scheduled lessons yet."
+          @retry="schedule.reload()">
           <template #cell-dayOfWeek="{ row }">{{ DAYS[Number(cell(row, 'dayOfWeek'))] ?? cell(row, 'dayOfWeek') }}</template>
         </UiTable>
       </UiCard>
       <UiCard v-else>
         <UiTable :columns="[{ key: 'name', label: 'Room' }, { key: 'type', label: 'Type' }, { key: 'capacity', label: 'Seats' }]"
-          :rows="facilities.data.value ?? []" :loading="facilities.loading.value" empty-text="No facilities yet." />
+          :rows="facilities.data.value ?? []" :loading="facilities.loading.value" :error="facilities.error.value" empty-text="No facilities yet."
+          @retry="facilities.reload()" />
       </UiCard>
     </div>
   </div>

@@ -38,20 +38,29 @@ async function createInvoice() {
   }
   saving.value = true
   try {
-    await financeApi.createInvoice({
-      studentId: form.studentId,
-      academicYearId: form.academicYearId,
-      termId: form.termId,
-      classId: form.classId,
-      currency: 'KES',
-      dueDate: form.dueDate,
-      items: [{ description: form.description || 'School fees', amount: Number(form.amount) }],
-    })
-    ui.notify('success', 'Invoice issued')
-    showInvoice.value = false
-    void invoices.reload()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
+    const res = await ui.runActivity(
+      {
+        eventName: 'Issuing invoice',
+        loadingTitle: 'Issuing fee invoice…',
+        loadingMessage: `Creating KES ${Number(form.amount).toLocaleString()} invoice for ${form.studentId}.`,
+        successTitle: 'Invoice issued',
+        successMessage: 'The fee invoice has been created and posted to the student account.',
+      },
+      async () =>
+        financeApi.createInvoice({
+          studentId: form.studentId,
+          academicYearId: form.academicYearId,
+          termId: form.termId,
+          classId: form.classId,
+          currency: 'KES',
+          dueDate: form.dueDate,
+          items: [{ description: form.description || 'School fees', amount: Number(form.amount) }],
+        }),
+    )
+    if (res) {
+      showInvoice.value = false
+      void invoices.reload()
+    }
   } finally {
     saving.value = false
   }
@@ -79,21 +88,25 @@ async function createInvoice() {
     <div>
       <UiCard v-if="tab === 'invoices'">
         <UiTable :columns="[{ key: 'invoiceNumber', label: 'Invoice' }, { key: 'studentId', label: 'Student' }, { key: 'totalAmount', label: 'Total' }, { key: 'status', label: 'Status' }]"
-          :rows="invoices.data.value ?? []" :loading="invoices.loading.value" empty-text="No invoices yet.">
+          :rows="invoices.data.value ?? []" :loading="invoices.loading.value" :error="invoices.error.value" empty-text="No invoices yet."
+          @retry="invoices.reload()">
           <template #cell-status="{ value }"><UiBadge :tone="value === 'paid' ? 'green' : 'amber'">{{ value }}</UiBadge></template>
         </UiTable>
       </UiCard>
       <UiCard v-if="tab === 'accounts'">
         <UiTable :columns="[{ key: 'studentId', label: 'Student' }, { key: 'balance', label: 'Balance' }]"
-          :rows="accounts.data.value ?? []" :loading="accounts.loading.value" empty-text="No fee accounts yet." />
+          :rows="accounts.data.value ?? []" :loading="accounts.loading.value" :error="accounts.error.value" empty-text="No fee accounts yet."
+          @retry="accounts.reload()" />
       </UiCard>
       <UiCard v-if="tab === 'transactions'">
         <UiTable :columns="[{ key: 'reference', label: 'Reference' }, { key: 'provider', label: 'Provider' }, { key: 'amount', label: 'Amount' }, { key: 'status', label: 'Status' }]"
-          :rows="transactions.data.value ?? []" :loading="transactions.loading.value" empty-text="No transactions yet." />
+          :rows="transactions.data.value ?? []" :loading="transactions.loading.value" :error="transactions.error.value" empty-text="No transactions yet."
+          @retry="transactions.reload()" />
       </UiCard>
       <UiCard v-if="tab === 'receipts'">
         <UiTable :columns="[{ key: 'receiptNumber', label: 'Receipt' }, { key: 'amount', label: 'Amount' }, { key: 'issuedAt', label: 'Issued' }]"
-          :rows="receipts.data.value ?? []" :loading="receipts.loading.value" empty-text="No receipts yet." />
+          :rows="receipts.data.value ?? []" :loading="receipts.loading.value" :error="receipts.error.value" empty-text="No receipts yet."
+          @retry="receipts.reload()" />
       </UiCard>
     </div>
     <UiModal v-if="showInvoice" title="New invoice" @close="showInvoice = false">

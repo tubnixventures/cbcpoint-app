@@ -26,12 +26,20 @@ async function create() {
   }
   saving.value = true
   try {
-    await operationsApi.createAssignment({ ...form, maxScore: Number(form.maxScore) })
-    ui.notify('success', 'Assignment published')
-    showCreate.value = false
-    void list.reload()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
+    const res = await ui.runActivity(
+      {
+        eventName: 'Publishing assignment',
+        loadingTitle: 'Publishing assignment…',
+        loadingMessage: `Creating ${form.title} for class ${form.classId}.`,
+        successTitle: 'Assignment published',
+        successMessage: `${form.title} is now live for learners.`,
+      },
+      async () => operationsApi.createAssignment({ ...form, maxScore: Number(form.maxScore) }),
+    )
+    if (res) {
+      showCreate.value = false
+      void list.reload()
+    }
   } finally {
     saving.value = false
   }
@@ -58,7 +66,9 @@ async function create() {
         ]"
         :rows="list.data.value ?? []"
         :loading="list.loading.value"
+        :error="list.error.value"
         empty-text="No assignments yet."
+        @retry="list.reload()"
       />
     </UiCard>
     <UiModal v-if="showCreate" title="New assignment" @close="showCreate = false">

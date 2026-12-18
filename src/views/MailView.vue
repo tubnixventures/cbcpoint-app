@@ -15,6 +15,7 @@ import UiTabs from '@/components/ui/UiTabs.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiEmpty from '@/components/ui/UiEmpty.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
+import UiErrorState from '@/components/ui/UiErrorState.vue'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -31,7 +32,14 @@ const error = ref<string | null>(null)
 const selected = ref<Set<string>>(new Set())
 const reader = ref<MailMessage | null>(null)
 const composer = reactive<{ open: boolean; initial?: Record<string, string> }>({ open: false })
-const confirm = reactive({ open: false, title: '', message: '', confirmLabel: 'Delete', action: '' })
+const confirm = reactive<{
+  open: boolean
+  title: string
+  message: string
+  confirmLabel: string
+  action: string
+  ids: string[]
+}>({ open: false, title: '', message: '', confirmLabel: 'Delete', action: '', ids: [] })
 
 async function load() {
   loading.value = true
@@ -112,26 +120,55 @@ async function open(id: string) {
 }
 
 async function runBulk(action: string, ids: string[]) {
-  try {
-    const res = await mailApi.bulk({ institutionId: iid(), mailboxId, messageIds: ids, action })
-    ui.notify(res.failed ? 'info' : 'success', `${res.succeeded} of ${res.processed} updated${res.failed ? `, ${res.failed} failed` : ''}`)
+  const eventLabels: Record<string, string> = {
+    delete_permanent: 'Deleting messages permanently',
+    trash: 'Moving messages to trash',
+    archive: 'Archiving messages',
+    restore: 'Restoring messages',
+    mark_read: 'Marking messages read',
+  }
+  const eventName = eventLabels[action] ?? 'Updating mailbox messages'
+  const res = await ui.runActivity(
+    {
+      eventName,
+      loadingTitle: `${eventName}…`,
+      loadingMessage: `Processing ${ids.length} message${ids.length > 1 ? 's' : ''}.`,
+      successTitle: 'Mailbox updated',
+      successMessage: 'Your selected messages have been updated.',
+    },
+    async () => {
+      const outcome = await mailApi.bulk({ institutionId: iid(), mailboxId, messageIds: ids, action })
+      if (outcome.failed && !outcome.succeeded) {
+        throw new Error(`${outcome.failed} message(s) could not be updated.`)
+      }
+      return outcome
+    },
+  )
+  if (res) {
     reader.value = null
     void load()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
   }
 }
 
-function askBulk(action: string) {
-  const ids = Array.from(selected.value)
+function askBulk(action: string, overrideIds?: string[]) {
+  const ids = overrideIds ?? Array.from(selected.value)
   if (!ids.length) return
-  if (action !== 'delete_permanent') void runBulk(action, ids)
-  else {
+  if (action === 'trash') {
+    confirm.title = 'Move to trash?'
+    confirm.message = `${ids.length} message${ids.length > 1 ? 's' : ''} will be moved to Trash.`
+    confirm.confirmLabel = 'Delete to trash'
+    confirm.action = 'trash'
+    confirm.ids = ids
+    confirm.open = true
+  } else if (action === 'delete_permanent') {
     confirm.title = 'Delete forever?'
     confirm.message = `${ids.length} message${ids.length > 1 ? 's' : ''} will be permanently deleted. This cannot be undone.`
     confirm.confirmLabel = 'Delete forever'
     confirm.action = 'delete_permanent'
+    confirm.ids = ids
     confirm.open = true
+  } else {
+    void runBulk(action, ids)
   }
 }
 
@@ -141,13 +178,14 @@ function askEmptyTrash() {
   confirm.message = `All ${items.value.length} messages in trash will be permanently deleted.`
   confirm.confirmLabel = 'Empty trash'
   confirm.action = 'empty_trash'
+  confirm.ids = items.value.map((m) => m.id)
   confirm.open = true
 }
 
 function onConfirm() {
   confirm.open = false
-  if (confirm.action === 'empty_trash') void runBulk('delete_permanent', items.value.map((m) => m.id))
-  else void runBulk(confirm.action, Array.from(selected.value))
+  const action = confirm.action === 'empty_trash' ? 'delete_permanent' : confirm.action
+  void runBulk(action, confirm.ids)
 }
 
 function replyPrefill(forward: boolean) {
@@ -186,7 +224,7 @@ function replyPrefill(forward: boolean) {
         <SearchBar v-model="q" placeholder="Search subject, sender, content…" :loading="loading" @search="load" @clear="load" />
       </div>
     </div>
-    <UiAlert v-if="error" tone="error">{{ error }}</UiAlert>
+    <UiErrorState v-if="error" :message="error" @retry="load" />
     <UiCard v-else>
       <div v-if="!isAudit && selected.size" class="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-2">
         <span class="text-sm font-semibold">{{ selected.size }} selected</span>
@@ -224,7 +262,7 @@ function replyPrefill(forward: boolean) {
         <UiButton variant="ghost" @click="replyPrefill(false)">Reply</UiButton>
         <UiButton variant="ghost" @click="replyPrefill(true)">Forward</UiButton>
         <UiButton v-if="folder === 'trash'" variant="secondary" @click="reader && runBulk('restore', [reader.id])">Restore</UiButton>
-        <UiButton v-else variant="danger" @click="reader && runBulk('trash', [reader.id])">Trash</UiButton>
+        <UiButton v-else variant="danger" @click="reader && askBulk('trash', [reader.id])">Delete</UiButton>
       </template>
     </UiModal>
     <MailComposer v-if="composer.open" :mailbox-id="mailboxId" :from="mailboxAddress"

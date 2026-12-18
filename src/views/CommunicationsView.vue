@@ -20,7 +20,8 @@ const list = useResource(() => peopleApi.conversations(q.value ? { q: q.value } 
     </div>
     <UiCard>
       <UiTable :columns="[{ key: 'title', label: 'Conversation' }, { key: 'type', label: 'Type' }, { key: 'updatedAt', label: 'Updated' }]"
-        :rows="list.data.value ?? []" :loading="list.loading.value" empty-text="No conversations yet." />
+        :rows="list.data.value ?? []" :loading="list.loading.value" :error="list.error.value" empty-text="No conversations yet."
+        @retry="list.reload()" />
     </UiCard>
   </div>
 </template>

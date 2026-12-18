@@ -40,12 +40,86 @@ function chargeNote(res: Record<string, unknown>): string | null {
   return typeof charge?.note === 'string' ? charge.note : null
 }
 
+function extractRef(res: Record<string, unknown>): string {
+  const gateway = res.gateway as Record<string, unknown> | undefined
+  return String(
+    res.checkoutRequestId ??
+      res.reference ??
+      res.transactionReference ??
+      gateway?.checkoutRequestId ??
+      gateway?.reference ??
+      '',
+  )
+}
+
+async function verifyPaymentLifecycle(method: 'mpesa' | 'paystack', reference: string) {
+  const runCheck = async () => {
+    ui.startActivity({
+      stage: 'verifying',
+      eventName: 'Verifying payment',
+      title: 'Verifying payment…',
+      message: `Confirming ${method.toUpperCase()} transaction status with the payment gateway.`,
+      detail: reference ? `Ref: ${reference}` : undefined,
+    })
+    try {
+      const res =
+        method === 'paystack'
+          ? ((await financeApi.verifyPaystack(reference)) as Record<string, unknown>)
+          : ((await financeApi.verifyMpesa(reference)) as Record<string, unknown>)
+      const status = String(res.status ?? 'unknown').toLowerCase()
+      verifyResult.value = `Status: ${String(res.status)}`
+      if (['successful', 'success', 'paid', 'completed'].includes(status)) {
+        ui.succeedActivity({
+          eventName: 'Verifying payment',
+          title: 'Payment successful',
+          message: `The ${method.toUpperCase()} payment has been verified and credited.`,
+          detail: reference ? `Ref: ${reference}` : undefined,
+          showDashboardOnSuccess: true,
+        })
+      } else if (['pending', 'processing', 'awaiting'].includes(status)) {
+        ui.startActivity({
+          stage: 'awaiting',
+          eventName: 'Awaiting payment',
+          title: 'Still awaiting payment confirmation',
+          message: 'The customer has not completed payment yet. Check again in a few moments.',
+          detail: reference ? `Ref: ${reference}` : undefined,
+          primaryLabel: 'Verify payment now',
+          onPrimary: () => verifyPaymentLifecycle(method, reference),
+        })
+      } else {
+        ui.failActivity({
+          eventName: 'Verifying payment',
+          title: 'Payment failed',
+          message: String(res.failureReason ?? res.message ?? `Gateway returned status "${String(res.status)}".`),
+          detail: reference ? `Ref: ${reference}` : undefined,
+          onRetry: runCheck,
+        })
+      }
+    } catch (err) {
+      ui.failActivity({
+        eventName: 'Verifying payment',
+        title: 'Payment verification failed',
+        message: (err as Error).message,
+        detail: reference ? `Ref: ${reference}` : undefined,
+        onRetry: runCheck,
+      })
+    }
+  }
+  await runCheck()
+}
+
 async function initiateMpesa() {
   if (!mpesa.studentId || !(mpesa.amount > 0) || mpesa.phoneNumber.length < 9) {
     ui.notify('error', 'Enter student, amount, and a valid phone number.')
     return
   }
   busy.value = true
+  ui.startActivity({
+    stage: 'loading',
+    eventName: 'Initiating payment',
+    title: 'Initiating M-Pesa payment…',
+    message: `Sending KES ${mpesa.amount} STK push to ${mpesa.phoneNumber}.`,
+  })
   try {
     const res = (await financeApi.initiateMpesa({
       ...mpesa,
@@ -53,11 +127,33 @@ async function initiateMpesa() {
       currency: 'KES',
       reason: 'School fees collection',
     })) as Record<string, unknown>
-    const note = chargeNote(res)
-    ui.notify('success', note ? `STK push sent. ${note}` : 'STK push sent to the phone')
     showMpesa.value = false
+    const refId = extractRef(res)
+    if (refId) verifyRef.value = refId
+    const note = chargeNote(res)
+    ui.startActivity({
+      stage: 'awaiting',
+      eventName: 'Awaiting payment',
+      title: 'Awaiting M-Pesa confirmation',
+      message: note
+        ? `STK push sent to ${mpesa.phoneNumber}. ${note}`
+        : `STK push sent to ${mpesa.phoneNumber}. Ask the payer to enter their M-Pesa PIN.`,
+      detail: refId ? `Checkout ID: ${refId}` : undefined,
+      primaryLabel: refId ? 'Verify payment now' : 'Done',
+      onPrimary: () => {
+        if (refId) void verifyPaymentLifecycle('mpesa', refId)
+        else ui.closeActivity()
+      },
+    })
   } catch (err) {
-    ui.notify('error', (err as Error).message)
+    ui.failActivity({
+      eventName: 'Initiating payment',
+      title: 'Could not initiate M-Pesa payment',
+      message: (err as Error).message,
+      onRetry: () => {
+        void initiateMpesa()
+      },
+    })
   } finally {
     busy.value = false
   }
@@ -70,6 +166,12 @@ async function initiatePaystack() {
   }
   busy.value = true
   paystackResult.value = null
+  ui.startActivity({
+    stage: 'loading',
+    eventName: 'Initiating payment',
+    title: 'Initiating Paystack checkout…',
+    message: `Preparing KES ${paystack.amount} payment link.`,
+  })
   try {
     const res = (await financeApi.initiatePaystack({
       studentId: paystack.studentId,
@@ -79,9 +181,30 @@ async function initiatePaystack() {
       ...(paystack.customerEmail.trim() ? { customerEmail: paystack.customerEmail.trim() } : {}),
     })) as Record<string, unknown>
     paystackResult.value = res
-    ui.notify('success', 'Paystack checkout created — share the link with the payer.')
+    const refId = extractRef(res)
+    if (refId) verifyRef.value = refId
+    verifyMethod.value = 'paystack'
+    ui.startActivity({
+      stage: 'awaiting',
+      eventName: 'Awaiting payment',
+      title: 'Awaiting Paystack payment',
+      message: 'Checkout link created. Once the payer completes checkout, verify payment status.',
+      detail: refId ? `Reference: ${refId}` : undefined,
+      primaryLabel: refId ? 'Verify payment now' : 'View checkout link',
+      onPrimary: () => {
+        if (refId) void verifyPaymentLifecycle('paystack', refId)
+        else ui.closeActivity()
+      },
+    })
   } catch (err) {
-    ui.notify('error', (err as Error).message)
+    ui.failActivity({
+      eventName: 'Initiating payment',
+      title: 'Could not initiate Paystack payment',
+      message: (err as Error).message,
+      onRetry: () => {
+        void initiatePaystack()
+      },
+    })
   } finally {
     busy.value = false
   }
@@ -97,30 +220,30 @@ async function recordManual() {
     return
   }
   busy.value = true
-  try {
-    const res = (await financeApi.recordManual({
-      studentId: manual.studentId,
-      amount: Number(manual.amount),
-      currency: 'KES',
-      paymentMethod: manual.paymentMethod,
-      ...(manual.referenceNumber.trim() ? { referenceNumber: manual.referenceNumber.trim() } : {}),
-      ...(manual.paymentInstitutionName.trim()
-        ? { paymentInstitutionName: manual.paymentInstitutionName.trim() }
-        : {}),
-      reason: manual.reason.trim(),
-    })) as Record<string, unknown>
-    ui.notify(
-      'success',
-      String(res.status) === 'successful'
-        ? 'Manual payment recorded and applied.'
-        : 'Manual payment recorded — pending checker verification.',
-    )
-    showManual.value = false
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  } finally {
-    busy.value = false
-  }
+  const res = await ui.runActivity(
+    {
+      eventName: 'Recording manual payment',
+      loadingTitle: 'Recording payment…',
+      loadingMessage: `Logging KES ${manual.amount} (${manual.paymentMethod.toUpperCase()}) entry.`,
+      successTitle: 'Manual payment recorded',
+      successMessage: 'The payment entry has been saved to the finance ledger.',
+      showDashboardOnSuccess: true,
+    },
+    async () =>
+      financeApi.recordManual({
+        studentId: manual.studentId,
+        amount: Number(manual.amount),
+        currency: 'KES',
+        paymentMethod: manual.paymentMethod,
+        ...(manual.referenceNumber.trim() ? { referenceNumber: manual.referenceNumber.trim() } : {}),
+        ...(manual.paymentInstitutionName.trim()
+          ? { paymentInstitutionName: manual.paymentInstitutionName.trim() }
+          : {}),
+        reason: manual.reason.trim(),
+      }),
+  )
+  busy.value = false
+  if (res) showManual.value = false
 }
 
 async function verify() {
@@ -128,13 +251,7 @@ async function verify() {
   verifying.value = true
   verifyResult.value = null
   try {
-    const res =
-      verifyMethod.value === 'paystack'
-        ? ((await financeApi.verifyPaystack(verifyRef.value.trim())) as Record<string, unknown>)
-        : ((await financeApi.verifyMpesa(verifyRef.value.trim())) as Record<string, unknown>)
-    verifyResult.value = `Status: ${String(res.status)}`
-  } catch (err) {
-    verifyResult.value = (err as Error).message
+    await verifyPaymentLifecycle(verifyMethod.value === 'paystack' ? 'paystack' : 'mpesa', verifyRef.value.trim())
   } finally {
     verifying.value = false
   }
@@ -165,22 +282,28 @@ function paystackCharge(): Record<string, unknown> | null {
     </PageHeader>
     <div class="grid gap-4 lg:grid-cols-2">
       <UiCard title="Gateways">
-        <UiTable :columns="[{ key: 'name', label: 'Gateway' }, { key: 'liveCredentialsConfigured', label: 'Configured' }, { key: 'credentialSource', label: 'Source' }]"
-          :rows="providers.data.value ?? []" :loading="providers.loading.value" empty-text="No gateways found.">
+        <UiTable
+          :columns="[{ key: 'name', label: 'Gateway' }, { key: 'liveCredentialsConfigured', label: 'Configured' }, { key: 'credentialSource', label: 'Source' }]"
+          :rows="providers.data.value ?? []"
+          :loading="providers.loading.value"
+          :error="providers.error.value"
+          empty-text="No gateways found."
+          @retry="providers.reload()"
+        >
           <template #cell-liveCredentialsConfigured="{ value }">
-            <UiBadge :tone="String(value) === 'true' ? 'green' : 'amber'">{{ String(value) === 'true' ? 'Yes' : 'No' }}</UiBadge>
+            <UiBadge :tone="String(value) === 'true' ? 'green' : 'amber'">{{ String(value) === 'true' ? 'Configured' : 'Pending' }}</UiBadge>
           </template>
         </UiTable>
       </UiCard>
       <UiCard title="Verify payment" subtitle="Check a CheckoutRequestID or Paystack reference.">
-        <div class="grid gap-2 sm:grid-cols-[1fr_140px]">
+        <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_140px]">
           <UiInput label="Reference" :model-value="verifyRef" placeholder="ws_CO_… or CBC-PAYSTACK-…"
             @update:model-value="verifyRef = $event" />
           <UiSelect label="Gateway" :model-value="verifyMethod"
             :options="[{ value: 'mpesa', label: 'M-Pesa' }, { value: 'paystack', label: 'Paystack' }]"
             @update:model-value="verifyMethod = $event" />
         </div>
-        <div class="mt-3"><UiButton variant="secondary" :loading="verifying" @click="verify">Verify</UiButton></div>
+        <div class="mt-3"><UiButton variant="secondary" :loading="verifying" @click="verify">Verify payment</UiButton></div>
         <UiAlert v-if="verifyResult" tone="info" class="mt-3">{{ verifyResult }}</UiAlert>
       </UiCard>
     </div>

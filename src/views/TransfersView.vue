@@ -17,6 +17,7 @@ import UiInput from '@/components/ui/UiInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiTextarea from '@/components/ui/UiTextarea.vue'
 import UiModal from '@/components/ui/UiModal.vue'
+import UiErrorState from '@/components/ui/UiErrorState.vue'
 
 const auth = useAuthStore()
 const ui = useUiStore()
@@ -57,65 +58,88 @@ async function requestTransfer() {
     return
   }
   busy.value = true
-  try {
-    await operationsApi.transferRequest({ ...req })
-    ui.notify('success', 'Transfer requested. Your school must release first.')
+  const res = await ui.runActivity(
+    {
+      eventName: 'Transferring learner',
+      loadingTitle: 'Submitting transfer request…',
+      loadingMessage: 'Sending learner transfer request to the current and receiving schools.',
+      successTitle: 'Transfer requested',
+      successMessage: 'Your current school must release the learner before the receiving school accepts.',
+    },
+    async () => operationsApi.transferRequest({ ...req }),
+  )
+  busy.value = false
+  if (res) {
     showRequest.value = false
     reloadAll()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  } finally {
-    busy.value = false
   }
 }
 
 async function decide() {
   busy.value = true
-  try {
-    if (decision.mode === 'release') {
-      await operationsApi.releaseDecision(decision.id, {
-        decision: decision.choice === 'yes' ? 'release' : 'reject',
-        note: decision.note || undefined,
-      })
-    } else {
-      await operationsApi.acceptDecision(decision.id, {
+  const eventName = decision.mode === 'release' ? 'Releasing learner transfer' : 'Accepting learner transfer'
+  const res = await ui.runActivity(
+    {
+      eventName,
+      loadingTitle: `${eventName}…`,
+      loadingMessage: 'Recording school transfer decision.',
+      successTitle: 'Decision recorded',
+      successMessage: 'The transfer workflow has been updated.',
+    },
+    async () => {
+      if (decision.mode === 'release') {
+        return operationsApi.releaseDecision(decision.id, {
+          decision: decision.choice === 'yes' ? 'release' : 'reject',
+          note: decision.note || undefined,
+        })
+      }
+      return operationsApi.acceptDecision(decision.id, {
         decision: decision.choice === 'yes' ? 'accept' : 'reject',
         targetClassId: decision.classId || undefined,
         targetAcademicYearId: decision.yearId || undefined,
         note: decision.note || undefined,
       })
-    }
-    ui.notify('success', 'Decision recorded')
+    },
+  )
+  busy.value = false
+  if (res) {
     decision.open = false
     reloadAll()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  } finally {
-    busy.value = false
   }
 }
 
 async function checkin(id: string) {
-  try {
-    await operationsApi.checkin(id)
-    ui.notify('success', 'Checked in. Welcome to the new school.')
+  const res = await ui.runActivity(
+    {
+      eventName: 'Completing learner transfer',
+      loadingTitle: 'Checking in learner…',
+      loadingMessage: 'Activating enrollment at the receiving school.',
+      successTitle: 'Checked in successfully',
+      successMessage: 'Welcome to the new school.',
+    },
+    async () => operationsApi.checkin(id),
+  )
+  if (res) {
     reloadAll()
     void auth.fetchMe()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
   }
 }
 
 async function cancel() {
   if (!cancelId.value) return
-  try {
-    await operationsApi.cancelTransfer(cancelId.value)
-    ui.notify('success', 'Transfer cancelled')
-    cancelId.value = null
-    reloadAll()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  }
+  const targetId = cancelId.value
+  cancelId.value = null
+  const res = await ui.runActivity(
+    {
+      eventName: 'Cancelling transfer',
+      loadingTitle: 'Cancelling transfer…',
+      loadingMessage: 'Stopping the active learner transfer request.',
+      successTitle: 'Transfer cancelled',
+      successMessage: 'The transfer request has been removed.',
+    },
+    async () => operationsApi.cancelTransfer(targetId),
+  )
+  if (res) reloadAll()
 }
 
 function openDecision(mode: 'release' | 'accept', id: string) {
@@ -127,6 +151,9 @@ function openDecision(mode: 'release' | 'accept', id: string) {
   decision.note = ''
   decision.open = true
 }
+
+const activeError = () => (tab.value === 'mine' ? mine.error.value : all.error.value)
+const activeRows = () => (tab.value === 'mine' ? (mine.data.value ?? []) : tab.value === 'outgoing' ? outgoing() : incoming())
 </script>
 
 <template>
@@ -144,8 +171,9 @@ function openDecision(mode: 'release' | 'accept', id: string) {
         <SearchBar v-model="q" placeholder="Search transfers…" @search="reloadAll" @clear="reloadAll" />
       </div>
     </div>
-    <div class="space-y-4">
-      <UiCard v-for="t in (tab === 'mine' ? (mine.data.value ?? []) : tab === 'outgoing' ? outgoing() : incoming())" :key="String(t.id)"
+    <UiErrorState v-if="activeError()" :message="activeError()!" @retry="reloadAll" />
+    <div v-else class="space-y-4">
+      <UiCard v-for="t in activeRows()" :key="String(t.id)"
         :title="String(t.studentName)" :subtitle="`Reason: ${cell(t, 'reason')}`">
         <TransferSteps v-if="stepOf(String(t.status)) >= 0" :steps="STEPS" :current="stepOf(String(t.status))" />
         <UiBadge v-else :tone="String(t.status) === 'accepted' ? 'green' : 'red'">{{ cell(t, 'status') }}</UiBadge>
@@ -156,13 +184,12 @@ function openDecision(mode: 'release' | 'accept', id: string) {
           <UiButton v-if="!TERMINAL.includes(String(t.status)) && String(t.status) !== 'checked_in'" variant="ghost" @click="cancelId = String(t.id)">Cancel</UiButton>
         </div>
       </UiCard>
-      <p v-if="!(tab === 'mine' ? (mine.data.value ?? []) : tab === 'outgoing' ? outgoing() : incoming()).length"
-        class="text-sm text-slate-400">No transfers here yet.</p>
+      <p v-if="!activeRows().length" class="text-sm text-slate-400">No transfers here yet.</p>
     </div>
     <UiModal v-if="showRequest" title="Request transfer" @close="showRequest = false">
       <div class="grid gap-3">
         <UiSelect label="Learner" :model-value="req.studentId"
-          :options="(students.data.value ?? []).map((s) => ({ value: String(s.id), label: `${String(s.fullName)} · ${String(s.admissionNumber ?? s.birthCertificateNumber ?? '')}` }))"
+          :options="(students.data.value ?? []).map((s) => ({ value: String(s.id), label: `${String(s.fullName)} · ${String(s.birthCertificateNumber ?? s.admissionNumber ?? '')}` }))"
           @update:model-value="req.studentId = $event" />
         <UiInput label="New school ID" :model-value="req.receivingInstitutionId" placeholder="inst_…" required
           @update:model-value="req.receivingInstitutionId = $event" />
@@ -189,7 +216,7 @@ function openDecision(mode: 'release' | 'accept', id: string) {
         <UiButton variant="primary" :loading="busy" @click="decide">Record decision</UiButton>
       </template>
     </UiModal>
-    <ConfirmModal v-if="cancelId" title="Cancel transfer?" message="The request stops here. You can start a new one later."
-      confirm-label="Cancel transfer" @close="cancelId = null" @confirm="cancel" />
+    <ConfirmModal v-if="cancelId" title="Delete / cancel transfer?" message="This stops the transfer request immediately. You can start a new one later."
+      confirm-label="Delete transfer" danger @close="cancelId = null" @confirm="cancel" />
   </div>
 </template>

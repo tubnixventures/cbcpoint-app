@@ -16,6 +16,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiModal from '@/components/ui/UiModal.vue'
+import UiAlert from '@/components/ui/UiAlert.vue'
 
 const ui = useUiStore()
 const q = ref('')
@@ -41,9 +42,9 @@ const {
 })
 
 const { values, errors, submitting, submit, reset } = useForm(studentSchema, {
+  birthCertificateNumber: '',
   admissionNumber: '',
   fullName: '',
-  birthCertificateNumber: '',
   email: '',
   dateOfBirth: '',
   gender: 'M',
@@ -92,13 +93,30 @@ function locationLabel(row: Record<string, unknown>): string {
 }
 
 async function quickLink() {
-  try {
-    const saved = await submitQuickLink(async (data) => {
-      const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== '' && v !== undefined))
-      return academicsApi.linkStudent(clean)
-    })
+  await submitQuickLink(async (data) => {
+    const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== '' && v !== undefined))
+    const saved = await ui.runActivity(
+      {
+        eventName: 'Linking student',
+        loadingTitle: 'Linking student…',
+        loadingMessage: 'Matching learner record and linking to your school.',
+        successTitle: 'Student linked',
+        successMessage: 'The learner has been linked to your institution.',
+        onPrimary: () => {
+          showQuickLink.value = false
+          resetQuickLink({
+            birthCertificateNumber: '',
+            email: '',
+            admissionNumber: '',
+            currentClassId: '',
+            currentAcademicYearId: '',
+          })
+          void list.reload()
+        },
+      },
+      async () => academicsApi.linkStudent(clean),
+    )
     if (saved) {
-      ui.notify('success', 'Learner linked to school')
       showQuickLink.value = false
       resetQuickLink({
         birthCertificateNumber: '',
@@ -109,33 +127,44 @@ async function quickLink() {
       })
       void list.reload()
     }
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  }
+    return saved
+  }).catch(() => null)
 }
 
 async function enroll() {
-  try {
-    const saved = await submit(async (data) => {
-      const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== '' && v !== undefined))
-      return academicsApi.enrollStudent({
-        ...clean,
-        location: {
-          region: data.region,
-          county: data.county,
-          constituency: data.constituency,
-          ward: data.ward,
-          village: data.village,
+  await submit(async (data) => {
+    const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== '' && v !== undefined))
+    const payload = {
+      ...clean,
+      birthCertificateNumber: String(data.birthCertificateNumber).trim().toUpperCase(),
+      location: {
+        region: data.region,
+        county: data.county,
+        constituency: data.constituency,
+        ward: data.ward,
+        village: data.village,
+      },
+    }
+    const saved = await ui.runActivity(
+      {
+        eventName: 'Creating learner by Birth Certificate',
+        loadingTitle: 'Creating learner account…',
+        loadingMessage: `Registering ${data.fullName} with birth certificate ${payload.birthCertificateNumber}.`,
+        successTitle: 'Learner created',
+        successMessage: `${data.fullName} is enrolled strictly with Birth Certificate ${payload.birthCertificateNumber}.`,
+        onPrimary: () => {
+          showEnroll.value = false
+          void list.reload()
         },
-      })
-    })
+      },
+      async () => academicsApi.createLearnerByBirthCert(payload),
+    )
     if (saved) {
-      ui.notify('success', 'Student enrolled')
       showEnroll.value = false
       reset({
+        birthCertificateNumber: '',
         admissionNumber: '',
         fullName: '',
-        birthCertificateNumber: '',
         email: '',
         dateOfBirth: '',
         gender: 'M',
@@ -149,9 +178,8 @@ async function enroll() {
       })
       void list.reload()
     }
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  }
+    return saved
+  }).catch(() => null)
 }
 
 function openEdit(row: Record<string, unknown>) {
@@ -172,6 +200,11 @@ function openEdit(row: Record<string, unknown>) {
 
 async function saveEdit() {
   for (const k of Object.keys(editErrors)) delete editErrors[k]
+  if (!editModal.birthCertificateNumber || editModal.birthCertificateNumber.trim().length < 6) {
+    editErrors.birthCertificateNumber = 'Birth certificate number is required (min 6 characters)'
+    ui.notify('error', 'Enter a valid birth certificate number.')
+    return
+  }
   const errs = validateKenyaLocation(editModal, { requireAll: true, requireVillage: true })
   if (errs.length) {
     for (const e of errs) editErrors[e.field] = e.message
@@ -179,43 +212,49 @@ async function saveEdit() {
     return
   }
   savingEdit.value = true
-  try {
-    await academicsApi.updateStudent(editModal.id, {
-      fullName: editModal.fullName,
-      admissionNumber: editModal.admissionNumber || undefined,
-      birthCertificateNumber: editModal.birthCertificateNumber || undefined,
-      email: editModal.email || undefined,
-      region: editModal.region,
-      county: editModal.county,
-      constituency: editModal.constituency,
-      ward: editModal.ward,
-      village: editModal.village,
-      location: {
+  const saved = await ui.runActivity(
+    {
+      eventName: 'Updating student record',
+      loadingTitle: 'Updating student record…',
+      loadingMessage: `Saving updated details and home location for ${editModal.fullName}.`,
+      successTitle: 'Student record updated',
+      successMessage: 'Learner profile and traceability details saved.',
+    },
+    async () =>
+      academicsApi.updateStudent(editModal.id, {
+        fullName: editModal.fullName,
+        admissionNumber: editModal.admissionNumber || undefined,
+        birthCertificateNumber: editModal.birthCertificateNumber.trim().toUpperCase(),
+        email: editModal.email || undefined,
         region: editModal.region,
         county: editModal.county,
         constituency: editModal.constituency,
         ward: editModal.ward,
         village: editModal.village,
-      },
-    })
-    ui.notify('success', 'Student record & location updated')
+        location: {
+          region: editModal.region,
+          county: editModal.county,
+          constituency: editModal.constituency,
+          ward: editModal.ward,
+          village: editModal.village,
+        },
+      }),
+  )
+  savingEdit.value = false
+  if (saved) {
     editModal.open = false
     void list.reload()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  } finally {
-    savingEdit.value = false
   }
 }
 </script>
 
 <template>
   <div class="space-y-4">
-    <PageHeader title="Students" subtitle="Enrolled learners, quick linking by birth certificate or email, and home traceability.">
+    <PageHeader title="Students" subtitle="Create learners strictly by birth certificate, link existing learners, and manage home traceability.">
       <template #actions>
         <div class="flex flex-wrap gap-2">
           <UiButton variant="secondary" @click="showQuickLink = true">Link by Birth Cert / Email</UiButton>
-          <UiButton variant="primary" @click="showEnroll = true">Enroll new student</UiButton>
+          <UiButton variant="primary" @click="showEnroll = true">Create learner (Birth Cert)</UiButton>
         </div>
       </template>
     </PageHeader>
@@ -228,15 +267,17 @@ async function saveEdit() {
     <UiCard>
       <UiTable
         :columns="[
+          { key: 'birthCertificateNumber', label: 'Birth Cert' },
           { key: 'admissionNumber', label: 'Adm No' },
           { key: 'fullName', label: 'Name' },
-          { key: 'birthCertificateNumber', label: 'Birth Cert' },
           { key: 'location', label: 'Village / Ward / County' },
           { key: 'enrollmentStatus', label: 'Status' },
         ]"
         :rows="list.data.value ?? []"
         :loading="list.loading.value"
+        :error="list.error.value"
         empty-text="No students enrolled yet."
+        @retry="list.reload()"
       >
         <template #cell-location="{ row }">{{ locationLabel(row) }}</template>
         <template #cell-enrollmentStatus="{ value }">
@@ -248,7 +289,7 @@ async function saveEdit() {
       </UiTable>
     </UiCard>
 
-    <UiModal v-if="showQuickLink" title="Add learner by Birth Certificate or Email" @close="showQuickLink = false">
+    <UiModal v-if="showQuickLink" title="Link existing learner" @close="showQuickLink = false">
       <p class="mb-3 text-sm text-slate-500">
         Submit the learner's birth certificate number or email only — CBCPoint links their existing profile internally.
       </p>
@@ -277,16 +318,17 @@ async function saveEdit() {
       </template>
     </UiModal>
 
-    <UiModal v-if="showEnroll" title="Enroll student" @close="showEnroll = false">
+    <UiModal v-if="showEnroll" title="Create learner strictly by Birth Certificate" @close="showEnroll = false">
+      <UiAlert tone="info" class="mb-3">
+        Institutions register new learners strictly with a valid Birth Certificate number (no phone number required; email is optional).
+      </UiAlert>
       <div class="grid gap-3 sm:grid-cols-2">
-        <UiInput label="Admission number" :model-value="String(values.admissionNumber ?? '')" :error="errors.admissionNumber" required
-          @update:model-value="values.admissionNumber = $event" />
+        <UiInput label="Birth certificate number" :model-value="String(values.birthCertificateNumber ?? '')"
+          :error="errors.birthCertificateNumber" placeholder="e.g. BC12345678" required
+          hint="Primary verified learner identity."
+          @update:model-value="values.birthCertificateNumber = $event" />
         <UiInput label="Full name" :model-value="String(values.fullName ?? '')" :error="errors.fullName" required
           @update:model-value="values.fullName = $event" />
-        <UiInput label="Birth certificate number" :model-value="String(values.birthCertificateNumber ?? '')"
-          :error="errors.birthCertificateNumber" required @update:model-value="values.birthCertificateNumber = $event" />
-        <UiInput label="Email (optional)" :model-value="String(values.email ?? '')" type="email" :error="errors.email"
-          @update:model-value="values.email = $event" />
         <UiInput label="Date of birth" :model-value="String(values.dateOfBirth ?? '')" type="date" :error="errors.dateOfBirth" required
           @update:model-value="values.dateOfBirth = $event" />
         <UiSelect label="Gender" :model-value="String(values.gender ?? 'M')"
@@ -299,7 +341,11 @@ async function saveEdit() {
           :options="yearOptions()" @update:model-value="values.currentAcademicYearId = $event" />
         <UiInput v-else label="Academic year ID" :model-value="String(values.currentAcademicYearId ?? '')"
           :error="errors.currentAcademicYearId" required @update:model-value="values.currentAcademicYearId = $event" />
-        <div class="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+        <UiInput label="Admission number (optional)" :model-value="String(values.admissionNumber ?? '')" :error="errors.admissionNumber"
+          @update:model-value="values.admissionNumber = $event" />
+        <UiInput label="Email (optional)" :model-value="String(values.email ?? '')" type="email" :error="errors.email"
+          @update:model-value="values.email = $event" />
+        <div class="sm:col-span-2 border-t border-slate-200 pt-3">
           <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
             Student home location (Region → Ward & Village)
           </p>
@@ -322,16 +368,17 @@ async function saveEdit() {
       </div>
       <template #footer>
         <UiButton variant="ghost" @click="showEnroll = false">Cancel</UiButton>
-        <UiButton variant="primary" :loading="submitting" @click="enroll">Enroll</UiButton>
+        <UiButton variant="primary" :loading="submitting" @click="enroll">Create learner</UiButton>
       </template>
     </UiModal>
 
     <UiModal v-if="editModal.open" title="Edit student & location" @close="editModal.open = false">
       <div class="grid gap-3 sm:grid-cols-2">
+        <UiInput label="Birth certificate number" :model-value="editModal.birthCertificateNumber"
+          :error="editErrors.birthCertificateNumber" required
+          @update:model-value="editModal.birthCertificateNumber = $event" />
         <UiInput label="Full name" :model-value="editModal.fullName" required @update:model-value="editModal.fullName = $event" />
         <UiInput label="Admission number" :model-value="editModal.admissionNumber" @update:model-value="editModal.admissionNumber = $event" />
-        <UiInput label="Birth certificate number" :model-value="editModal.birthCertificateNumber"
-          @update:model-value="editModal.birthCertificateNumber = $event" />
         <UiInput label="Email (optional)" :model-value="editModal.email" type="email" @update:model-value="editModal.email = $event" />
         <div class="sm:col-span-2">
           <KenyaLocationFields

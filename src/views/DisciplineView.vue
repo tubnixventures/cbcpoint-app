@@ -28,12 +28,20 @@ async function openCase() {
   }
   saving.value = true
   try {
-    await peopleApi.openDisciplineCase({ ...form })
-    ui.notify('success', 'Discipline case opened')
-    showOpen.value = false
-    void list.reload()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
+    const res = await ui.runActivity(
+      {
+        eventName: 'Opening discipline case',
+        loadingTitle: 'Opening discipline case…',
+        loadingMessage: `Logging case "${form.title}" (${form.severity}).`,
+        successTitle: 'Discipline case opened',
+        successMessage: 'The discipline record has been opened.',
+      },
+      async () => peopleApi.openDisciplineCase({ ...form }),
+    )
+    if (res) {
+      showOpen.value = false
+      void list.reload()
+    }
   } finally {
     saving.value = false
   }
@@ -53,7 +61,8 @@ async function openCase() {
     </div>
     <UiCard>
       <UiTable :columns="[{ key: 'title', label: 'Case' }, { key: 'severity', label: 'Severity' }, { key: 'status', label: 'Status' }]"
-        :rows="list.data.value ?? []" :loading="list.loading.value" empty-text="No discipline cases yet.">
+        :rows="list.data.value ?? []" :loading="list.loading.value" :error="list.error.value" empty-text="No discipline cases yet."
+        @retry="list.reload()">
         <template #cell-severity="{ value }">
           <UiBadge :tone="value === 'serious' ? 'red' : value === 'major' ? 'amber' : 'slate'">{{ value }}</UiBadge>
         </template>

@@ -21,7 +21,8 @@ const list = useResource(() => peopleApi.libraryResources(q.value ? { q: q.value
     </div>
     <UiCard>
       <UiTable :columns="[{ key: 'title', label: 'Title' }, { key: 'category', label: 'Category' }, { key: 'visibility', label: 'Visible to' }]"
-        :rows="list.data.value ?? []" :loading="list.loading.value" empty-text="No library resources yet.">
+        :rows="list.data.value ?? []" :loading="list.loading.value" :error="list.error.value" empty-text="No library resources yet."
+        @retry="list.reload()">
         <template #cell-visibility="{ value }">
           <UiBadge :tone="value === 'teachers_only' ? 'amber' : 'blue'">{{ value }}</UiBadge>
         </template>

@@ -21,7 +21,8 @@ const list = useResource(() => campusApi.importJobs(q.value ? { q: q.value } : u
     </div>
     <UiCard>
       <UiTable :columns="[{ key: 'kind', label: 'Kind' }, { key: 'rowCount', label: 'Rows' }, { key: 'status', label: 'Status' }]"
-        :rows="list.data.value ?? []" :loading="list.loading.value" empty-text="No import jobs yet.">
+        :rows="list.data.value ?? []" :loading="list.loading.value" :error="list.error.value" empty-text="No import jobs yet."
+        @retry="list.reload()">
         <template #cell-status="{ value }">
           <UiBadge :tone="value === 'completed' ? 'green' : value === 'failed' ? 'red' : 'amber'">{{ value }}</UiBadge>
         </template>

@@ -8,6 +8,7 @@ import { useResource } from '@/composables/useResource'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import PageHeader from '@/components/domain/PageHeader.vue'
+import ConfirmModal from '@/components/domain/ConfirmModal.vue'
 import KenyaLocationFields from '@/components/domain/KenyaLocationFields.vue'
 import SearchBar from '@/components/domain/SearchBar.vue'
 import UiCard from '@/components/ui/UiCard.vue'
@@ -31,6 +32,7 @@ const learners = useResource(
 const showNew = ref(false)
 const showCreateLearner = ref(false)
 const confirmId = ref<string | null>(null)
+const deleteLinkId = ref<string | null>(null)
 const otp = ref('')
 const otpView = ref<string | null>(null)
 const busy = ref(false)
@@ -93,22 +95,29 @@ function locationSummary(row: Record<string, unknown>): string {
 }
 
 async function createLearner() {
-  try {
-    const res = await submitCreateLearner(async (data) => {
-      const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== '' && v !== undefined))
-      return peopleApi.createLearner({
-        ...clean,
-        location: {
-          region: data.region,
-          county: data.county,
-          constituency: data.constituency,
-          ward: data.ward,
-          village: data.village,
-        },
-      })
-    })
+  await submitCreateLearner(async (data) => {
+    const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== '' && v !== undefined))
+    const res = await ui.runActivity(
+      {
+        eventName: 'Creating learner account',
+        loadingTitle: 'Creating learner account…',
+        loadingMessage: `Setting up ${data.fullName} with Birth Certificate ${data.birthCertificateNumber}.`,
+        successTitle: 'Learner account created',
+        successMessage: `${data.fullName} has been created and linked to your parent dashboard.`,
+      },
+      async () =>
+        peopleApi.createLearner({
+          ...clean,
+          location: {
+            region: data.region,
+            county: data.county,
+            constituency: data.constituency,
+            ward: data.ward,
+            village: data.village,
+          },
+        }),
+    )
     if (res) {
-      ui.notify('success', 'Learner account created and linked to your dashboard')
       showCreateLearner.value = false
       resetCreateLearner({
         fullName: '',
@@ -127,9 +136,8 @@ async function createLearner() {
       void learners.reload()
       void auth.fetchMe()
     }
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  }
+    return res
+  }).catch(() => null)
 }
 
 function openResetPassword(row: Record<string, unknown>) {
@@ -145,15 +153,18 @@ async function submitResetPassword() {
     return
   }
   busy.value = true
-  try {
-    await peopleApi.resetLearnerPassword(resetModal.learnerId, resetModal.newPassword)
-    ui.notify('success', `Password reset for ${resetModal.learnerName}`)
-    resetModal.open = false
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  } finally {
-    busy.value = false
-  }
+  const res = await ui.runActivity(
+    {
+      eventName: 'Resetting learner password',
+      loadingTitle: 'Resetting password…',
+      loadingMessage: `Updating sign-in password for ${resetModal.learnerName}.`,
+      successTitle: 'Learner password reset',
+      successMessage: `${resetModal.learnerName} can now sign in with the new password.`,
+    },
+    async () => peopleApi.resetLearnerPassword(resetModal.learnerId, resetModal.newPassword),
+  )
+  busy.value = false
+  if (res) resetModal.open = false
 }
 
 function openEditLearner(row: Record<string, unknown>) {
@@ -180,31 +191,37 @@ async function saveEditLearner() {
     return
   }
   busy.value = true
-  try {
-    await peopleApi.updateLearner(editModal.learnerId, {
-      fullName: editModal.fullName,
-      email: editModal.email || undefined,
-      birthCertificateNumber: editModal.birthCertificateNumber || undefined,
-      region: editModal.region,
-      county: editModal.county,
-      constituency: editModal.constituency,
-      ward: editModal.ward,
-      village: editModal.village,
-      location: {
+  const res = await ui.runActivity(
+    {
+      eventName: 'Updating learner location',
+      loadingTitle: 'Updating learner details…',
+      loadingMessage: `Saving updated home location and profile for ${editModal.fullName}.`,
+      successTitle: 'Learner record updated',
+      successMessage: 'Details and home location saved.',
+    },
+    async () =>
+      peopleApi.updateLearner(editModal.learnerId, {
+        fullName: editModal.fullName,
+        email: editModal.email || undefined,
+        birthCertificateNumber: editModal.birthCertificateNumber || undefined,
         region: editModal.region,
         county: editModal.county,
         constituency: editModal.constituency,
         ward: editModal.ward,
         village: editModal.village,
-      },
-    })
-    ui.notify('success', 'Learner details & location updated')
+        location: {
+          region: editModal.region,
+          county: editModal.county,
+          constituency: editModal.constituency,
+          ward: editModal.ward,
+          village: editModal.village,
+        },
+      }),
+  )
+  busy.value = false
+  if (res) {
     editModal.open = false
     void learners.reload()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  } finally {
-    busy.value = false
   }
 }
 
@@ -214,26 +231,36 @@ async function createLinkRequest() {
     return
   }
   busy.value = true
-  try {
-    await peopleApi.linkRequest({ ...form })
-    ui.notify('success', 'Link request sent. The learner must approve it.')
+  const res = await ui.runActivity(
+    {
+      eventName: 'Linking learner',
+      loadingTitle: 'Sending link request…',
+      loadingMessage: 'Submitting parent-learner guardian link request.',
+      successTitle: 'Link request sent',
+      successMessage: 'The learner must approve this request and share the confirmation code.',
+    },
+    async () => peopleApi.linkRequest({ ...form }),
+  )
+  busy.value = false
+  if (res) {
     showNew.value = false
     void list.reload()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  } finally {
-    busy.value = false
   }
 }
 
 async function decide(id: string, decision: 'approve' | 'reject') {
-  try {
-    await peopleApi.linkApprove(id, decision)
-    ui.notify('success', decision === 'approve' ? 'Approved. Share your code with your parent.' : 'Request rejected')
-    void list.reload()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  }
+  const res = await ui.runActivity(
+    {
+      eventName: decision === 'approve' ? 'Approving link request' : 'Rejecting link request',
+      loadingTitle: 'Recording decision…',
+      loadingMessage: 'Updating guardian link request.',
+      successTitle: decision === 'approve' ? 'Link request approved' : 'Link request rejected',
+      successMessage:
+        decision === 'approve' ? 'Share the 6-digit confirmation code with your parent.' : 'The request was rejected.',
+    },
+    async () => peopleApi.linkApprove(id, decision),
+  )
+  if (res) void list.reload()
 }
 
 async function reveal(id: string) {
@@ -251,28 +278,41 @@ async function confirm() {
     return
   }
   busy.value = true
-  try {
-    await peopleApi.linkConfirm(confirmId.value, otp.value)
-    ui.notify('success', 'Parent account linked')
+  const id = confirmId.value
+  const res = await ui.runActivity(
+    {
+      eventName: 'Confirming guardian link',
+      loadingTitle: 'Linking parent and learner…',
+      loadingMessage: 'Verifying the 6-digit confirmation code.',
+      successTitle: 'Parent account linked',
+      successMessage: 'You can now manage this learner from your dashboard.',
+    },
+    async () => peopleApi.linkConfirm(id, otp.value),
+  )
+  busy.value = false
+  if (res) {
     confirmId.value = null
     otp.value = ''
     void list.reload()
     void auth.fetchMe()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  } finally {
-    busy.value = false
   }
 }
 
-async function cancel(id: string) {
-  try {
-    await peopleApi.linkCancel(id)
-    ui.notify('success', 'Request cancelled')
-    void list.reload()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  }
+async function confirmDeleteLink() {
+  if (!deleteLinkId.value) return
+  const id = deleteLinkId.value
+  deleteLinkId.value = null
+  const res = await ui.runActivity(
+    {
+      eventName: 'Deleting link request',
+      loadingTitle: 'Cancelling link request…',
+      loadingMessage: 'Removing the pending guardian link request.',
+      successTitle: 'Link request deleted',
+      successMessage: 'The link request has been removed.',
+    },
+    async () => peopleApi.linkCancel(id),
+  )
+  if (res) void list.reload()
 }
 </script>
 
@@ -306,7 +346,9 @@ async function cancel(id: string) {
         ]"
         :rows="learners.data.value ?? []"
         :loading="learners.loading.value"
+        :error="learners.error.value"
         empty-text="No linked learners yet. Create a learner above or send a link request."
+        @retry="learners.reload()"
       >
         <template #cell-location="{ row }">{{ locationSummary(row) }}</template>
         <template #actions="{ row }">
@@ -327,7 +369,9 @@ async function cancel(id: string) {
         ]"
         :rows="list.data.value ?? []"
         :loading="list.loading.value"
+        :error="list.error.value"
         empty-text="No link requests yet."
+        @retry="list.reload()"
       >
         <template #cell-status="{ value }">
           <UiBadge :tone="value === 'linked' ? 'green' : value === 'approved' ? 'blue' : value === 'pending' ? 'amber' : 'slate'">{{ value }}</UiBadge>
@@ -340,7 +384,7 @@ async function cancel(id: string) {
             </template>
             <UiButton v-if="!isParent && row.status === 'approved'" variant="ghost" @click="reveal(String(row.id))">Show code</UiButton>
             <UiButton v-if="isParent && row.status === 'approved'" variant="ghost" @click="confirmId = String(row.id)">Enter code</UiButton>
-            <UiButton v-if="row.status === 'pending' || row.status === 'approved'" variant="ghost" @click="cancel(String(row.id))">Cancel</UiButton>
+            <UiButton v-if="row.status === 'pending' || row.status === 'approved'" variant="ghost" @click="deleteLinkId = String(row.id)">Delete</UiButton>
           </span>
         </template>
       </UiTable>
@@ -368,7 +412,7 @@ async function cancel(id: string) {
             :options="[{ value: 'father', label: 'Father' }, { value: 'mother', label: 'Mother' }, { value: 'guardian', label: 'Guardian' }]"
             @update:model-value="createValues.relationship = $event" />
         </div>
-        <div class="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+        <div class="sm:col-span-2 border-t border-slate-200 pt-3">
           <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
             Learner home location (Region → Ward & Village)
           </p>
@@ -466,8 +510,18 @@ async function cancel(id: string) {
     </UiModal>
 
     <UiModal v-if="otpView" title="Share this code" @close="otpView = null">
-      <p class="text-center text-3xl font-black tracking-widest">{{ otpView }}</p>
+      <p class="text-center font-mono text-3xl font-black tracking-widest">{{ otpView }}</p>
       <p class="mt-2 text-center text-sm text-slate-500">Only share it with your real parent or guardian.</p>
     </UiModal>
+
+    <ConfirmModal
+      v-if="deleteLinkId"
+      title="Delete guardian link request?"
+      message="This pending guardian link request will be permanently removed."
+      confirm-label="Delete"
+      danger
+      @close="deleteLinkId = null"
+      @confirm="confirmDeleteLink"
+    />
   </div>
 </template>

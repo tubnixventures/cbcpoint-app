@@ -9,6 +9,7 @@ import UiInput from '@/components/ui/UiInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
+import UiErrorState from '@/components/ui/UiErrorState.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 
 const ui = useUiStore()
@@ -54,11 +55,17 @@ watch(
 async function save() {
   saving.value = true
   try {
-    await institutionsApi.updatePaymentSettings({ ...form })
-    ui.notify('success', 'Payment settings saved')
-    void settings.reload()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
+    const res = await ui.runActivity(
+      {
+        eventName: 'Saving payment settings',
+        loadingTitle: 'Saving payment settings…',
+        loadingMessage: 'Updating collection gateways and fee rules.',
+        successTitle: 'Payment settings saved',
+        successMessage: 'Your school gateway configuration has been updated.',
+      },
+      async () => institutionsApi.updatePaymentSettings({ ...form }),
+    )
+    if (res) void settings.reload()
   } finally {
     saving.value = false
   }
@@ -73,7 +80,7 @@ async function save() {
       </template>
     </PageHeader>
     <UiSkeleton v-if="settings.loading.value" :lines="5" />
-    <UiAlert v-else-if="settings.error.value" tone="error">{{ settings.error.value }}</UiAlert>
+    <UiErrorState v-else-if="settings.error.value" :message="settings.error.value" @retry="settings.reload()" />
     <div v-else class="space-y-4">
       <UiCard title="Collection gateways" subtitle="Choose which rails parents and learners pay through. Enable one or both.">
         <div class="grid gap-3 sm:grid-cols-2">

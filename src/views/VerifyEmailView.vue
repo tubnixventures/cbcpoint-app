@@ -26,25 +26,33 @@ async function verify() {
   }
   busy.value = true
   failure.value = null
+  const role = sessionStorage.getItem('cbcpoint.signupRole') ?? 'institution'
+  const nextRoute = role === 'institution' ? 'onboard-school' : role === 'parent' ? 'link-child' : 'login'
+  const successHint =
+    role === 'institution'
+      ? 'Email verified. Continue to set up your school.'
+      : role === 'parent'
+        ? 'Email verified. Link your first learner or skip to sign in.'
+        : 'Email verified. You can now sign in to your account.'
   try {
-    await authApi.verifyEmail(code.value.trim(), token)
-    const role = sessionStorage.getItem('cbcpoint.signupRole') ?? 'institution'
-    if (role === 'institution') {
-      ui.notify('success', 'Email verified. Now set up your school.')
-      void router.push({ name: 'onboard-school' })
-      return
-    }
-    if (role === 'parent') {
-      ui.notify('success', 'Email verified. Now link your first learner.')
-      void router.push({ name: 'link-child' })
-      return
-    }
-    sessionStorage.removeItem('cbcpoint.onboarding')
-    sessionStorage.removeItem('cbcpoint.signupRole')
-    ui.notify('success', 'Email verified. Ask your school to link your account, then sign in.')
-    void router.push({ name: 'login' })
-  } catch (err) {
-    failure.value = (err as Error).message
+    await ui.runActivity(
+      {
+        eventName: 'Verifying email',
+        loadingTitle: 'Verifying email…',
+        loadingMessage: 'Confirming your verification code.',
+        successTitle: 'Email verified',
+        successMessage: successHint,
+        primaryLabel: 'Continue',
+        onPrimary: () => {
+          if (nextRoute === 'login') {
+            sessionStorage.removeItem('cbcpoint.onboarding')
+            sessionStorage.removeItem('cbcpoint.signupRole')
+          }
+          void router.push({ name: nextRoute })
+        },
+      },
+      async () => authApi.verifyEmail(code.value.trim(), token),
+    )
   } finally {
     busy.value = false
   }

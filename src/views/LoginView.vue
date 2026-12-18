@@ -21,15 +21,59 @@ const { values, errors, submitting, submit } = useForm(loginSchema, { email: '',
 const membershipBlocked = computed(() => (auth.error ?? '').toLowerCase().includes('membership'))
 const hasOnboardingToken = computed(() => Boolean(sessionStorage.getItem('cbcpoint.onboarding')))
 
-async function login() {
-  const res = await submit((data) => {
+async function performLogin() {
+  const errHolder: { error: Error | null } = { error: null }
+  const res = await submit(async (data) => {
     const raw = String(values.email ?? '').trim()
-    if (useIdentifier.value || !raw.includes('@')) {
-      return auth.login({ identifier: raw, password: data.password })
+    ui.startActivity({
+      stage: 'loading',
+      eventName: 'Signing in',
+      title: 'Verifying your credentials…',
+      message: 'Checking your account and portal access.',
+    })
+    try {
+      if (useIdentifier.value || !raw.includes('@')) {
+        return await auth.login({ identifier: raw, password: data.password })
+      }
+      return await auth.login({ email: raw, password: data.password })
+    } catch (err) {
+      errHolder.error = err instanceof Error ? err : new Error(String(err))
+      throw err
     }
-    return auth.login({ email: raw, password: data.password })
-  }).catch(() => null)
-  if (!res) return
+  }).catch((err) => {
+    errHolder.error = errHolder.error ?? (err instanceof Error ? err : new Error(String(err)))
+    return null
+  })
+
+  if (!res) {
+    if (errHolder.error || auth.error) {
+      const msg = errHolder.error?.message || auth.error || 'Invalid credentials.'
+      const isPasswordFailure = /password|credential|invalid|unauthorized|incorrect/i.test(msg)
+      ui.failActivity({
+        eventName: 'Signing in',
+        title: isPasswordFailure ? 'Invalid password or credentials' : 'Sign in failed',
+        message: msg,
+        retryLabel: 'Try again',
+        onRetry: () => {
+          ui.closeActivity()
+          values.password = ''
+        },
+        secondaryAction: {
+          label: 'Reset password',
+          onClick: () => {
+            const raw = String(values.email ?? '').trim()
+            void nav.push({ name: 'password-reset', query: raw.includes('@') ? { email: raw } : undefined })
+          },
+        },
+        showDashboardOnFail: true,
+      })
+    } else {
+      ui.closeActivity()
+    }
+    return
+  }
+
+  ui.closeActivity()
   if ('subscriptionRequired' in res) {
     ui.notify('info', `Subscription renewal required: ${res.totalDue} ${res.currency} due.`)
     void nav.push({ name: 'subscription' })
@@ -54,7 +98,7 @@ async function login() {
         Continue school setup
       </RouterLink>
     </UiAlert>
-    <form class="space-y-3" @submit.prevent="login">
+    <form class="space-y-3" @submit.prevent="performLogin">
       <UiInput
         :label="useIdentifier ? 'Birth certificate number or Staff ID' : 'Email or Birth certificate number'"
         :model-value="String(values.email ?? '')"

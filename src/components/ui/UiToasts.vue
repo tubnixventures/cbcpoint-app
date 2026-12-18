@@ -13,7 +13,7 @@ const tones: Record<string, string> = {
 </script>
 
 <template>
-  <div class="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 p-4 sm:items-end">
+  <div class="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex max-w-full flex-col items-center gap-2 p-4 sm:items-end">
     <div
       v-for="t in toasts"
       :key="t.id"
@@ -21,8 +21,8 @@ const tones: Record<string, string> = {
       :class="tones[t.kind]"
       role="status"
     >
-      <span>{{ t.message }}</span>
-      <button class="opacity-70 hover:opacity-100" aria-label="Dismiss" @click="ui.dismiss(t.id)">×</button>
+      <span class="min-w-0 flex-1 break-words">{{ t.message }}</span>
+      <button class="shrink-0 opacity-70 hover:opacity-100" aria-label="Dismiss" @click="ui.dismiss(t.id)">×</button>
     </div>
   </div>
 </template>

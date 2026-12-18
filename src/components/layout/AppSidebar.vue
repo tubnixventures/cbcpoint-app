@@ -1,9 +1,17 @@
 <script setup lang="ts">
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 
 const auth = useAuthStore()
 const ui = useUiStore()
+const router = useRouter()
+
+async function logout() {
+  ui.toggleSidebar(false)
+  await auth.logout()
+  void router.push({ name: 'login' })
+}
 
 interface NavItem {
   to: string
@@ -115,24 +123,24 @@ function visible(items: NavItem[]): NavItem[] {
       @click="ui.toggleSidebar(false)"
     />
     <aside
-      class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col border-r border-slate-200 bg-white transition-transform lg:translate-x-0"
-      :class="ui.sidebarOpen && 'translate-x-0'"
+      class="fixed inset-y-0 left-0 z-40 flex w-64 max-w-[85vw] flex-col border-r border-slate-200 bg-white transition-transform lg:translate-x-0 lg:pointer-events-auto"
+      :class="ui.sidebarOpen ? 'translate-x-0 pointer-events-auto' : '-translate-x-full pointer-events-none'"
       aria-label="Primary navigation"
     >
-      <div class="flex h-16 items-center gap-2 border-b border-slate-100 px-5">
-        <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-sm font-black text-white">CB</span>
-        <span class="text-base font-bold text-slate-900">CBCPoint</span>
+      <div class="flex h-14 items-center gap-2.5 border-b border-slate-200/80 px-5">
+        <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 font-display text-xs font-extrabold tracking-tight text-white">CB</span>
+        <span class="font-display text-base font-bold tracking-tight text-slate-900">CBCPoint</span>
       </div>
       <nav class="flex-1 overflow-y-auto px-3 py-4">
         <template v-for="g in groups" :key="g.label">
-          <div v-if="visible(g.items).length" class="mb-4">
-            <p class="px-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ g.label }}</p>
+          <div v-if="visible(g.items).length" class="mb-5">
+            <p class="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{{ g.label }}</p>
             <RouterLink
               v-for="item in visible(g.items)"
               :key="item.to"
               :to="item.to"
-              class="mt-0.5 block rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
-              active-class="!bg-brand-50 !text-brand-700"
+              class="mt-0.5 block rounded-lg px-2.5 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100/80 hover:text-slate-900"
+              active-class="!bg-brand-50 !font-semibold !text-brand-700"
               @click="ui.toggleSidebar(false)"
             >
               {{ item.label }}
@@ -140,6 +148,9 @@ function visible(items: NavItem[]): NavItem[] {
           </div>
         </template>
       </nav>
+      <div class="border-t border-slate-200/80 p-3 sm:hidden">
+        <button class="btn-secondary w-full" @click="logout">Sign out</button>
+      </div>
     </aside>
   </div>
 </template>

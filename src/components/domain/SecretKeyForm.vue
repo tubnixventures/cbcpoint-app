@@ -28,16 +28,23 @@ function onProvider(p: string) {
 }
 
 async function save() {
-  try {
-    const saved = await submit(async (data) => secretsApi.submit(data as Record<string, unknown>))
-    if (saved) {
-      ui.notify('success', `Stored ${String(values.provider)} key in the vault`)
+  await submit(async (data) => {
+    const res = await ui.runActivity(
+      {
+        eventName: 'Storing secret key',
+        loadingTitle: 'Storing secret key…',
+        loadingMessage: `Encrypting ${String(values.provider)} (${String(values.secretType)}) credential in the secret vault.`,
+        successTitle: 'Secret key stored',
+        successMessage: `Stored ${String(values.provider)} key safely in the encrypted vault.`,
+      },
+      async () => secretsApi.submit(data as Record<string, unknown>),
+    )
+    if (res) {
       reset({ provider: 'mpesa', secretType: 'consumer-key', value: '', environment: 'production' })
       emit('saved')
     }
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  }
+    return res
+  })
 }
 </script>
 

@@ -22,12 +22,20 @@ const form = reactive({ name: '', code: '', countyOrState: '', town: '', address
 async function create() {
   saving.value = true
   try {
-    await institutionsApi.createBranch({ ...form })
-    ui.notify('success', 'Branch created')
-    showCreate.value = false
-    void list.reload()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
+    const res = await ui.runActivity(
+      {
+        eventName: 'Creating branch',
+        loadingTitle: 'Creating branch…',
+        loadingMessage: `Adding ${form.name || 'new campus'} to your school.`,
+        successTitle: 'Branch created',
+        successMessage: `${form.name || 'New branch'} has been created.`,
+      },
+      async () => institutionsApi.createBranch({ ...form }),
+    )
+    if (res) {
+      showCreate.value = false
+      void list.reload()
+    }
   } finally {
     saving.value = false
   }
@@ -55,7 +63,9 @@ async function create() {
         ]"
         :rows="list.data.value ?? []"
         :loading="list.loading.value"
+        :error="list.error.value"
         empty-text="No branches yet."
+        @retry="list.reload()"
       >
         <template #cell-status="{ value }">
           <UiBadge :tone="value === 'active' ? 'green' : 'slate'">{{ value }}</UiBadge>

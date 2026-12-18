@@ -29,12 +29,20 @@ async function issue() {
   }
   saving.value = true
   try {
-    await operationsApi.issueCertificate({ ...form })
-    ui.notify('success', 'Certificate issued')
-    showIssue.value = false
-    void list.reload()
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
+    const res = await ui.runActivity(
+      {
+        eventName: 'Issuing certificate',
+        loadingTitle: 'Issuing certificate…',
+        loadingMessage: `Generating verifiable certificate "${form.title}".`,
+        successTitle: 'Certificate issued',
+        successMessage: 'Certificate generated and logged with a verification code.',
+      },
+      async () => operationsApi.issueCertificate({ ...form }),
+    )
+    if (res) {
+      showIssue.value = false
+      void list.reload()
+    }
   } finally {
     saving.value = false
   }
@@ -62,7 +70,9 @@ async function issue() {
         ]"
         :rows="list.data.value ?? []"
         :loading="list.loading.value"
+        :error="list.error.value"
         empty-text="No certificates yet."
+        @retry="list.reload()"
       >
         <template #cell-status="{ value }">
           <UiBadge :tone="value === 'active' ? 'green' : 'red'">{{ value }}</UiBadge>

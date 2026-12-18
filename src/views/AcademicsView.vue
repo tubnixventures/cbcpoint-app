@@ -8,6 +8,7 @@ import StatCard from '@/components/domain/StatCard.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiTable from '@/components/ui/UiTable.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
+import UiErrorState from '@/components/ui/UiErrorState.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 
 const q = ref('')
@@ -31,7 +32,7 @@ function asList(v: unknown): Record<string, unknown>[] {
         @search="structure.reload()" @clear="structure.reload()" />
     </div>
     <UiSkeleton v-if="structure.loading.value" :lines="5" />
-    <UiAlert v-else-if="structure.error.value" tone="error">{{ structure.error.value }}</UiAlert>
+    <UiErrorState v-else-if="structure.error.value" :message="structure.error.value" @retry="structure.reload()" />
     <div v-else class="space-y-4">
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Academic years" :value="years.length" />

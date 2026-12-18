@@ -54,26 +54,39 @@ function payload() {
 }
 
 async function send() {
-  try {
-    const done = await submit(async () => mailApi.send(payload()))
-    if (done) {
-      ui.notify('success', 'Email sent')
+  await submit(async () => {
+    const res = await ui.runActivity(
+      {
+        eventName: 'Sending email',
+        loadingTitle: 'Sending email…',
+        loadingMessage: `Delivering message to ${recipients().join(', ') || 'recipient'}.`,
+        successTitle: 'Email sent',
+        successMessage: 'Your message has been delivered.',
+      },
+      async () => mailApi.send(payload()),
+    )
+    if (res) {
       emit('sent')
       emit('close')
     }
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  }
+    return res
+  })
 }
 
 async function saveDraft() {
   saving.value = true
   try {
-    await mailApi.saveDraft(payload())
-    ui.notify('success', 'Draft saved')
-    emit('close')
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
+    const res = await ui.runActivity(
+      {
+        eventName: 'Saving draft',
+        loadingTitle: 'Saving draft…',
+        loadingMessage: 'Storing email draft in mailbox.',
+        successTitle: 'Draft saved',
+        successMessage: 'Your draft is saved and ready to resume anytime.',
+      },
+      async () => mailApi.saveDraft(payload()),
+    )
+    if (res) emit('close')
   } finally {
     saving.value = false
   }

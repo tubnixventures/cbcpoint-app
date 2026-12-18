@@ -17,6 +17,11 @@ export const academicsApi = {
     apiFetch<Record<string, unknown>[]>('/v1/academics/students', { query }),
   enrollStudent: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/academics/students', { method: 'POST', body }),
+  createLearnerByBirthCert: (body: Record<string, unknown>) =>
+    apiFetch<Record<string, unknown>>('/v1/academics/students', {
+      method: 'POST',
+      body: { ...body, registrationMethod: 'birth_certificate', strictBirthCertificate: true },
+    }),
   linkStudent: (body: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>('/v1/academics/students/link', { method: 'POST', body }),
   updateStudent: (studentId: string, body: Record<string, unknown>) =>

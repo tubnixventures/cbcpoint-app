@@ -29,7 +29,9 @@ const list = useResource(() => operationsApi.examinations(q.value ? { q: q.value
         ]"
         :rows="list.data.value ?? []"
         :loading="list.loading.value"
+        :error="list.error.value"
         empty-text="No examinations yet."
+        @retry="list.reload()"
       >
         <template #cell-status="{ value }">
           <UiBadge :tone="value === 'active' ? 'green' : 'slate'">{{ cell({ v: value }, 'v') }}</UiBadge>

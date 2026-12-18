@@ -72,7 +72,9 @@ function searchAll() {
           ]"
           :rows="results.data.value ?? []"
           :loading="results.loading.value"
+          :error="results.error.value"
           empty-text="No results found."
+          @retry="results.reload()"
         >
           <template #cell-workflowState="{ value }">
             <UiBadge :tone="value === 'published' ? 'green' : 'amber'">{{ value }}</UiBadge>
@@ -88,7 +90,9 @@ function searchAll() {
           ]"
           :rows="reportCards.data.value ?? []"
           :loading="reportCards.loading.value"
+          :error="reportCards.error.value"
           empty-text="No report cards found."
+          @retry="reportCards.reload()"
         />
       </UiCard>
       <UiCard v-else title="Previous education & academic history" subtitle="Completed classes, terms, and past school enrollments.">
@@ -101,7 +105,9 @@ function searchAll() {
           ]"
           :rows="historyRows"
           :loading="history.loading.value"
+          :error="history.error.value"
           empty-text="No previous education records found yet."
+          @retry="history.reload()"
         />
       </UiCard>
     </div>

@@ -32,11 +32,13 @@ function reloadAll() {
     <div>
       <UiCard v-if="tab === 'dorms'">
         <UiTable :columns="[{ key: 'name', label: 'Dormitory' }, { key: 'genderCategory', label: 'Category' }, { key: 'capacity', label: 'Beds' }]"
-          :rows="dorms.data.value ?? []" :loading="dorms.loading.value" empty-text="No dormitories yet." />
+          :rows="dorms.data.value ?? []" :loading="dorms.loading.value" :error="dorms.error.value" empty-text="No dormitories yet."
+          @retry="dorms.reload()" />
       </UiCard>
       <UiCard v-else>
         <UiTable :columns="[{ key: 'studentId', label: 'Student' }, { key: 'bedNumber', label: 'Bed' }, { key: 'clearanceStatus', label: 'Clearance' }]"
-          :rows="allocations.data.value ?? []" :loading="allocations.loading.value" empty-text="No allocations yet.">
+          :rows="allocations.data.value ?? []" :loading="allocations.loading.value" :error="allocations.error.value" empty-text="No allocations yet."
+          @retry="allocations.reload()">
           <template #cell-clearanceStatus="{ value }">
             <UiBadge :tone="value === 'cleared' ? 'green' : 'amber'">{{ value }}</UiBadge>
           </template>

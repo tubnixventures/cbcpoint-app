@@ -11,12 +11,16 @@ const currentId = computed(() => auth.context?.activeMembershipId ?? '')
 async function change(e: Event) {
   const id = (e.target as HTMLSelectElement).value
   if (!id || id === currentId.value) return
-  try {
-    await auth.switchPortal(id)
-    ui.notify('success', 'Portal switched')
-  } catch (err) {
-    ui.notify('error', (err as Error).message)
-  }
+  await ui.runActivity(
+    {
+      eventName: 'Switching portal',
+      loadingTitle: 'Switching school portal…',
+      loadingMessage: 'Updating active institution permissions and session context.',
+      successTitle: 'Portal switched',
+      successMessage: 'Active school portal updated.',
+    },
+    async () => auth.switchPortal(id),
+  )
 }
 </script>
 

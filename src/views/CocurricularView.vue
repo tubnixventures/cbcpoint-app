@@ -20,7 +20,8 @@ const list = useResource(() => campusApi.clubs(q.value ? { q: q.value } : undefi
     </div>
     <UiCard>
       <UiTable :columns="[{ key: 'name', label: 'Club' }, { key: 'category', label: 'Category' }, { key: 'maxMembers', label: 'Capacity' }]"
-        :rows="list.data.value ?? []" :loading="list.loading.value" empty-text="No clubs yet." />
+        :rows="list.data.value ?? []" :loading="list.loading.value" :error="list.error.value" empty-text="No clubs yet."
+        @retry="list.reload()" />
     </UiCard>
   </div>
 </template>
