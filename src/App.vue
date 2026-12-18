@@ -4,7 +4,7 @@ import UiToasts from '@/components/ui/UiToasts.vue'
 </script>
 
 <template>
-  <div class="min-h-screen">
+  <div class="min-h-screen overflow-x-clip">
     <RouterView />
     <UiToasts />
   </div>

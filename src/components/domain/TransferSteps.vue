@@ -9,7 +9,7 @@ function state(i: number): 'done' | 'now' | 'todo' {
 </script>
 
 <template>
-  <ol class="flex items-center gap-1 overflow-x-auto sm:gap-2" aria-label="Progress steps">
+  <ol class="flex max-w-full min-w-0 items-center gap-1 overflow-x-auto pb-1 sm:gap-2" aria-label="Progress steps">
     <li v-for="(s, i) in steps" :key="s" class="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
       <span
         class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold"

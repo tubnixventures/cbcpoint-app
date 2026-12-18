@@ -77,7 +77,7 @@ async function create() {
       </template>
     </PageHeader>
 
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <UiTabs
         v-if="isRoot"
         v-model="tab"
@@ -86,7 +86,7 @@ async function create() {
           { id: 'audit', label: 'Staff Inboxes (Audit & Security)' },
         ]"
       />
-      <div class="w-full sm:max-w-sm">
+      <div class="w-full min-w-0 sm:max-w-sm">
         <SearchBar v-model="q" placeholder="Search mailbox address or staff name…" @search="reloadAll" @clear="reloadAll" />
       </div>
     </div>

@@ -181,7 +181,7 @@ function sectionId(title: string): string {
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50 text-slate-900">
+  <div class="min-h-screen overflow-x-clip bg-slate-50 text-slate-900">
     <header class="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <RouterLink to="/login" class="flex items-center gap-2.5">
@@ -332,7 +332,7 @@ function sectionId(title: string): string {
             <h2 class="text-xl font-bold tracking-tight">Join your school community on CBCPoint.</h2>
             <p class="mt-1 text-sm text-slate-300">Create an account, or sign in if your school has already linked you.</p>
           </div>
-          <div class="flex gap-3">
+          <div class="flex flex-wrap gap-3">
             <RouterLink to="/login" class="rounded-xl border border-white/20 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">
               Sign in
             </RouterLink>

@@ -25,13 +25,13 @@ function reloadAll() {
 <template>
   <div class="space-y-4">
     <PageHeader title="Roles & access" subtitle="Custom roles, memberships, and the audit trail." />
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <UiTabs v-model="tab" :tabs="[
         { id: 'roles', label: 'Roles' },
         { id: 'memberships', label: 'Memberships' },
         { id: 'audit', label: 'Audit logs' },
       ]" />
-      <div class="w-full sm:max-w-sm">
+      <div class="w-full min-w-0 sm:max-w-sm">
         <SearchBar v-model="q" placeholder="Search roles, users, audit actions…" @search="reloadAll" @clear="reloadAll" />
       </div>
     </div>

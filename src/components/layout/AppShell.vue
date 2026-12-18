@@ -4,11 +4,11 @@ import AppTopbar from './AppTopbar.vue'
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-100">
+  <div class="min-h-screen overflow-x-clip bg-slate-100">
     <AppSidebar />
-    <div class="lg:pl-64">
+    <div class="min-w-0 lg:pl-64">
       <AppTopbar />
-      <main class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+      <main class="mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         <RouterView />
       </main>
     </div>

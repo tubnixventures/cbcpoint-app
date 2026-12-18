@@ -5,9 +5,9 @@ defineProps<{ title?: string; subtitle?: string }>()
 <template>
   <section class="card">
     <div v-if="title || $slots.actions" class="mb-4 flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h2 v-if="title" class="text-base font-semibold text-slate-900">{{ title }}</h2>
-        <p v-if="subtitle" class="mt-0.5 text-sm text-slate-500">{{ subtitle }}</p>
+      <div class="min-w-0 flex-1">
+        <h2 v-if="title" class="break-words text-base font-semibold text-slate-900">{{ title }}</h2>
+        <p v-if="subtitle" class="mt-0.5 break-words text-sm text-slate-500">{{ subtitle }}</p>
       </div>
       <div v-if="$slots.actions" class="flex flex-wrap gap-2">
         <slot name="actions" />

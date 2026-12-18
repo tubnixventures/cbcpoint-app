@@ -213,7 +213,7 @@ function paystackCharge(): Record<string, unknown> | null {
           Payer charged {{ String(paystackCharge()?.chargeAmount) }}.
         </span>
         <a v-if="paystackCheckoutUrl()" :href="paystackCheckoutUrl()!" target="_blank" rel="noopener"
-          class="mt-1 block font-semibold underline">Open Paystack checkout →</a>
+          class="mt-1 block break-all font-semibold underline">Open Paystack checkout →</a>
       </UiAlert>
       <template #footer>
         <UiButton variant="ghost" @click="showPaystack = false; paystackResult = null">Close</UiButton>

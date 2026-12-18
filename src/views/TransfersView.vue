@@ -136,11 +136,11 @@ function openDecision(mode: 'release' | 'accept', id: string) {
         <UiButton variant="primary" @click="showRequest = true">Request transfer</UiButton>
       </template>
     </PageHeader>
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <UiTabs v-model="tab" :tabs="isStaff
         ? [{ id: 'mine', label: 'My transfers' }, { id: 'outgoing', label: 'Release' }, { id: 'incoming', label: 'Accept' }]
         : [{ id: 'mine', label: 'My transfers' }]" />
-      <div class="w-full sm:max-w-sm">
+      <div class="w-full min-w-0 sm:max-w-sm">
         <SearchBar v-model="q" placeholder="Search transfers…" @search="reloadAll" @clear="reloadAll" />
       </div>
     </div>

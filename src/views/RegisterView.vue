@@ -92,12 +92,12 @@ async function register() {
     <form class="space-y-3" @submit.prevent="register">
       <div>
         <span class="mb-1 block text-sm font-medium text-slate-700">I am joining as <span class="text-red-500">*</span></span>
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <button
             v-for="r in roleOptions"
             :key="r.value"
             type="button"
-            class="rounded-xl border px-3 py-2 text-left transition"
+            class="min-w-0 rounded-xl border px-3 py-2 text-left transition"
             :class="values.role === r.value ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-slate-200 bg-white hover:border-slate-300'"
             @click="values.role = r.value"
           >

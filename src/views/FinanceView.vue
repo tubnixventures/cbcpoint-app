@@ -65,14 +65,14 @@ async function createInvoice() {
         <UiButton variant="primary" @click="showInvoice = true">New invoice</UiButton>
       </template>
     </PageHeader>
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <UiTabs v-model="tab" :tabs="[
         { id: 'invoices', label: 'Invoices' },
         { id: 'accounts', label: 'Accounts' },
         { id: 'transactions', label: 'Transactions' },
         { id: 'receipts', label: 'Receipts' },
       ]" />
-      <div class="w-full sm:max-w-sm">
+      <div class="w-full min-w-0 sm:max-w-sm">
         <SearchBar v-model="q" placeholder="Search invoices, references, students…" @search="reloadAll" @clear="reloadAll" />
       </div>
     </div>

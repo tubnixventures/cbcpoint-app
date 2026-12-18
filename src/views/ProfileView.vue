@@ -169,7 +169,7 @@ async function revoke(id: string) {
           <div><UiButton variant="primary" :loading="saving" @click="saveProfile">Save changes</UiButton></div>
         </div>
       </UiCard>
-      <div class="space-y-4">
+      <div class="min-w-0 space-y-4">
         <UiCard title="Change password">
           <UiAlert v-if="pwMsg" :tone="pwMsg === 'Password changed.' ? 'success' : 'error'" class="mb-3">{{ pwMsg }}</UiAlert>
           <div class="grid gap-3">

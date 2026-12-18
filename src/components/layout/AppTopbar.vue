@@ -17,12 +17,12 @@ async function logout() {
 
 <template>
   <header class="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
-    <div class="mx-auto flex h-16 w-full max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
-      <button class="btn-ghost -ml-2 px-2 py-1 text-xl lg:hidden" aria-label="Open menu" @click="ui.toggleSidebar(true)">
+    <div class="mx-auto flex h-16 w-full min-w-0 max-w-7xl items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
+      <button class="btn-ghost -ml-2 shrink-0 px-2 py-1 text-xl lg:hidden" aria-label="Open menu" @click="ui.toggleSidebar(true)">
         ☰
       </button>
       <MemberSwitcher />
-      <div class="ml-auto flex items-center gap-2 sm:gap-3">
+      <div class="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3">
         <RouterLink to="/notifications" class="btn-ghost relative px-2 py-1" aria-label="Notifications">
           <span class="text-lg">🔔</span>
         </RouterLink>

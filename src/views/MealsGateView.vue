@@ -27,14 +27,14 @@ function reloadAll() {
 <template>
   <div class="space-y-4">
     <PageHeader title="Meals & gate" subtitle="Meal cards, dining taps, passes, and gate logs." />
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <UiTabs v-model="tab" :tabs="[
         { id: 'meals', label: 'Meal cards' },
         { id: 'taps', label: 'Dining taps' },
         { id: 'passes', label: 'Gate passes' },
         { id: 'logs', label: 'Gate logs' },
       ]" />
-      <div class="w-full sm:max-w-sm">
+      <div class="w-full min-w-0 sm:max-w-sm">
         <SearchBar v-model="q" placeholder="Search cards, passes, student ID…" @search="reloadAll" @clear="reloadAll" />
       </div>
     </div>

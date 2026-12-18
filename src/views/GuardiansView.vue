@@ -53,9 +53,9 @@ async function link() {
         <UiButton variant="primary" @click="showLink = true">Link guardian</UiButton>
       </template>
     </PageHeader>
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <UiTabs v-model="tab" :tabs="[{ id: 'consents', label: 'Consents' }, { id: 'pickups', label: 'Pickups' }]" />
-      <div class="w-full sm:max-w-sm">
+      <div class="w-full min-w-0 sm:max-w-sm">
         <SearchBar v-model="q" placeholder="Search consents or pickup delegates…" @search="reloadAll" @clear="reloadAll" />
       </div>
     </div>

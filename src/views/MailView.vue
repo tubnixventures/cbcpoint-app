@@ -174,7 +174,7 @@ function replyPrefill(forward: boolean) {
     <UiAlert v-if="isAudit" tone="info">
       Audit Mode: Reading staff mailbox without altering unread state.
     </UiAlert>
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <UiTabs :model-value="folder" :tabs="[
         { id: 'inbox', label: 'Inbox' },
         { id: 'sent', label: 'Sent' },
@@ -182,7 +182,7 @@ function replyPrefill(forward: boolean) {
         { id: 'archive', label: 'Archived' },
         { id: 'trash', label: 'Trash' },
       ]" @update:model-value="setFolder" />
-      <div class="w-full sm:max-w-sm">
+      <div class="w-full min-w-0 sm:max-w-sm">
         <SearchBar v-model="q" placeholder="Search subject, sender, content…" :loading="loading" @search="load" @clear="load" />
       </div>
     </div>
@@ -218,8 +218,8 @@ function replyPrefill(forward: boolean) {
       </ul>
     </UiCard>
     <UiModal v-if="reader" :title="reader.subject" @close="reader = null">
-      <p class="text-xs text-slate-500">From {{ reader.from }} · To {{ reader.to.join(', ') }}</p>
-      <p class="mt-3 whitespace-pre-wrap text-sm">{{ reader.text ?? reader.snippet }}</p>
+      <p class="break-words text-xs text-slate-500">From {{ reader.from }} · To {{ reader.to.join(', ') }}</p>
+      <p class="mt-3 whitespace-pre-wrap break-words text-sm">{{ reader.text ?? reader.snippet }}</p>
       <template v-if="!isAudit" #footer>
         <UiButton variant="ghost" @click="replyPrefill(false)">Reply</UiButton>
         <UiButton variant="ghost" @click="replyPrefill(true)">Forward</UiButton>

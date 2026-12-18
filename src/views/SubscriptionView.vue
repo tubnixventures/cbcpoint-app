@@ -146,9 +146,9 @@ watch(studentId, () => {
         <div v-else class="space-y-2">
           <RouterLink v-for="c in children.data.value ?? []" :key="String(c.id)"
             :to="{ name: 'subscription', query: { studentId: String(c.id) } }"
-            class="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50">
-            <span class="font-medium">{{ String(c.fullName ?? c.id) }}</span>
-            <span class="text-brand-600">View bill →</span>
+            class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50">
+            <span class="min-w-0 truncate font-medium">{{ String(c.fullName ?? c.id) }}</span>
+            <span class="shrink-0 text-brand-600">View bill →</span>
           </RouterLink>
           <p v-if="(children.data.value ?? []).length === 0" class="text-sm text-slate-400">No linked children found.</p>
         </div>
@@ -162,24 +162,24 @@ watch(studentId, () => {
           <span class="text-sm text-slate-500">{{ status.data.value.currentPeriod }}</span>
         </div>
         <dl class="mt-3 grid grid-cols-3 gap-2 text-center">
-          <div class="rounded-xl bg-slate-50 p-3">
-            <dt class="text-xs text-slate-400">This month</dt>
-            <dd class="font-bold tabular-nums">{{ status.data.value.currentDue }}</dd>
+          <div class="min-w-0 rounded-xl bg-slate-50 p-2 sm:p-3">
+            <dt class="break-words text-xs text-slate-400">This month</dt>
+            <dd class="truncate font-bold tabular-nums">{{ status.data.value.currentDue }}</dd>
           </div>
-          <div class="rounded-xl bg-slate-50 p-3">
-            <dt class="text-xs text-slate-400">Arrears</dt>
-            <dd class="font-bold tabular-nums">{{ status.data.value.arrearsTotal }}</dd>
+          <div class="min-w-0 rounded-xl bg-slate-50 p-2 sm:p-3">
+            <dt class="break-words text-xs text-slate-400">Arrears</dt>
+            <dd class="truncate font-bold tabular-nums">{{ status.data.value.arrearsTotal }}</dd>
           </div>
-          <div class="rounded-xl bg-slate-50 p-3">
-            <dt class="text-xs text-slate-400">Total ({{ currency }})</dt>
-            <dd class="font-bold tabular-nums">{{ totalDue }}</dd>
+          <div class="min-w-0 rounded-xl bg-slate-50 p-2 sm:p-3">
+            <dt class="break-words text-xs text-slate-400">Total ({{ currency }})</dt>
+            <dd class="truncate font-bold tabular-nums">{{ totalDue }}</dd>
           </div>
         </dl>
         <ul v-if="status.data.value.arrears.length" class="mt-3 space-y-1 text-sm">
           <li v-for="a in status.data.value.arrears" :key="a.period"
-            class="flex justify-between rounded-lg bg-amber-50 px-3 py-1.5">
-            <span>{{ a.period }} · {{ a.status }}</span>
-            <span class="font-semibold tabular-nums">{{ a.amountDue - a.amountPaid }}</span>
+            class="flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-1.5">
+            <span class="min-w-0 truncate">{{ a.period }} · {{ a.status }}</span>
+            <span class="shrink-0 font-semibold tabular-nums">{{ a.amountDue - a.amountPaid }}</span>
           </li>
         </ul>
       </UiCard>

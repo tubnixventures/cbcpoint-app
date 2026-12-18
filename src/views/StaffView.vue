@@ -54,9 +54,9 @@ async function onboard() {
         <UiButton variant="primary" @click="showOnboard = true">Onboard staff</UiButton>
       </template>
     </PageHeader>
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <UiTabs v-model="tab" :tabs="[{ id: 'directory', label: 'Directory' }, { id: 'leaves', label: 'Leaves' }]" />
-      <div class="w-full sm:max-w-sm">
+      <div class="w-full min-w-0 sm:max-w-sm">
         <SearchBar v-model="q" placeholder="Search staff name, title, code…" @search="reloadAll" @clear="reloadAll" />
       </div>
     </div>

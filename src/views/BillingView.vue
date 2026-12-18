@@ -34,14 +34,14 @@ const lines = computed(() => {
           Live email usage is unavailable — showing base + teacher seats only.
         </UiAlert>
         <ul class="mt-2 divide-y divide-slate-100 text-sm">
-          <li v-for="l in lines" :key="String(l.serviceCode)" class="flex items-center justify-between py-2">
-            <span>{{ cell(l, 'label') }} <span class="text-slate-400">× {{ cell(l, 'quantity') }}</span></span>
-            <span class="font-semibold tabular-nums">{{ cell(l, 'charge') }}</span>
+          <li v-for="l in lines" :key="String(l.serviceCode)" class="flex items-center justify-between gap-2 py-2">
+            <span class="min-w-0 break-words">{{ cell(l, 'label') }} <span class="text-slate-400">× {{ cell(l, 'quantity') }}</span></span>
+            <span class="shrink-0 font-semibold tabular-nums">{{ cell(l, 'charge') }}</span>
           </li>
         </ul>
-        <p class="mt-2 flex items-center justify-between border-t border-slate-200 pt-2 font-bold">
+        <p class="mt-2 flex items-center justify-between gap-2 border-t border-slate-200 pt-2 font-bold">
           <span>Total ({{ cell(statement, 'currency') }})</span>
-          <span class="tabular-nums">{{ cell(statement, 'total') }}</span>
+          <span class="shrink-0 tabular-nums">{{ cell(statement, 'total') }}</span>
         </p>
         <p class="mt-1 text-xs text-slate-400">
           {{ cell(statement, 'period') }} · {{ bill.data.value.teacherCount }} billable teachers

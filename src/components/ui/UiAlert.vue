@@ -13,7 +13,7 @@ const toneClass = computed(() => tones[props.tone])
 </script>
 
 <template>
-  <div class="rounded-xl border px-4 py-3 text-sm" :class="toneClass" role="alert">
+  <div class="min-w-0 break-words rounded-xl border px-4 py-3 text-sm" :class="toneClass" role="alert">
     <slot />
   </div>
 </template>

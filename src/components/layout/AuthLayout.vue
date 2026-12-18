@@ -1,5 +1,5 @@
 <template>
-  <div class="flex min-h-screen flex-col bg-slate-100 lg:flex-row">
+  <div class="flex min-h-screen flex-col overflow-x-clip bg-slate-100 lg:flex-row">
     <div class="hidden flex-1 flex-col justify-between bg-brand-800 p-10 text-white lg:flex">
       <div class="flex items-center gap-2">
         <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-sm font-black text-brand-700">CB</span>
@@ -11,8 +11,8 @@
       </div>
       <p class="text-sm text-brand-200">Kenya CBC · 2-6-3-3-3 · TVET & University ready</p>
     </div>
-    <div class="flex flex-1 flex-col items-center justify-center px-4 py-10 sm:px-8">
-      <div class="w-full max-w-md">
+    <div class="flex min-w-0 flex-1 flex-col items-center justify-center px-4 py-8 sm:px-8 sm:py-10">
+      <div class="w-full min-w-0 max-w-md">
         <div class="mb-6 flex items-center gap-2 lg:hidden">
           <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-sm font-black text-white">CB</span>
           <span class="text-base font-bold text-slate-900">CBCPoint</span>

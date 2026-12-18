@@ -48,7 +48,7 @@ function searchAll() {
     <UiAlert v-if="!auth.hasInstitution && auth.portal === 'student'" tone="info" class="mb-4">
       Showing your previous education records across schools you have attended.
     </UiAlert>
-    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="mb-4 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <UiTabs
         v-model="tab"
         :tabs="[
@@ -57,7 +57,7 @@ function searchAll() {
           { id: 'history', label: 'Previous education' },
         ]"
       />
-      <div class="w-full sm:max-w-sm">
+      <div class="w-full min-w-0 sm:max-w-sm">
         <SearchBar v-model="q" placeholder="Search exams, grades, schools…" @search="searchAll" @clear="searchAll" />
       </div>
     </div>

@@ -24,7 +24,7 @@ async function change(e: Event) {
   <select
     v-if="auth.memberships.length > 1"
     :value="currentId"
-    class="input max-w-[220px] !py-1.5 text-sm"
+    class="input min-w-0 flex-1 max-w-[180px] !py-1.5 text-sm sm:flex-initial sm:max-w-[220px]"
     aria-label="Switch school portal"
     @change="change"
   >
@@ -32,7 +32,7 @@ async function change(e: Event) {
       {{ m.institutionName ?? m.institutionId }} · {{ m.accountType }}
     </option>
   </select>
-  <span v-else class="truncate text-sm font-semibold text-slate-700">
+  <span v-else class="min-w-0 flex-1 truncate text-sm font-semibold text-slate-700 sm:flex-initial">
     {{ auth.memberships[0]?.institutionName ?? '' }}
   </span>
 </template>

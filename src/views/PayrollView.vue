@@ -23,9 +23,9 @@ function reloadAll() {
 <template>
   <div class="space-y-4">
     <PageHeader title="Payroll" subtitle="Monthly Kenya payroll runs and payslips." />
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <UiTabs v-model="tab" :tabs="[{ id: 'runs', label: 'Payroll runs' }, { id: 'slips', label: 'Payslips' }]" />
-      <div class="w-full sm:max-w-sm">
+      <div class="w-full min-w-0 sm:max-w-sm">
         <SearchBar v-model="q" placeholder="Search period, staff, status…" @search="reloadAll" @clear="reloadAll" />
       </div>
     </div>

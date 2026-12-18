@@ -90,7 +90,7 @@ const shortcuts = computed(() => {
       <UiCard title="Shortcuts" subtitle="Jump to the tools you use most.">
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           <RouterLink v-for="s in shortcuts" :key="s.to" :to="s.to"
-            class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-center text-sm font-semibold text-slate-700 hover:bg-slate-100">
+            class="min-w-0 break-words rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-center text-sm font-semibold text-slate-700 hover:bg-slate-100">
             {{ s.label }}
           </RouterLink>
         </div>
