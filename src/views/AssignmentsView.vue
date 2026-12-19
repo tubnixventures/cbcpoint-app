@@ -9,7 +9,7 @@ import UiCard from '@/components/ui/UiCard.vue'
 import UiTable from '@/components/ui/UiTable.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
-import UiTextarea from '@/components/ui/UiTextarea.vue'
+import RichEditor from '@/components/ui/RichEditor.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 
 const ui = useUiStore()
@@ -80,7 +80,11 @@ async function create() {
         <UiInput label="Max score" :model-value="form.maxScore" type="number" @update:model-value="form.maxScore = Number($event)" />
         <UiInput label="Grading criteria" :model-value="form.gradingCriteria" @update:model-value="form.gradingCriteria = $event" />
         <div class="sm:col-span-2">
-          <UiTextarea label="Description" :model-value="form.description" @update:model-value="form.description = $event" />
+          <div>
+            <label class="mb-1 block text-sm font-medium text-slate-700">Description</label>
+            <RichEditor :model-value="form.description" :compact="true" min-height="110px" placeholder="Describe the assignment…"
+              @update:model-value="form.description = $event" />
+          </div>
         </div>
       </div>
       <template #footer>

@@ -106,3 +106,61 @@ self.addEventListener('message', (event) => {
     self.skipWaiting();
   }
 });
+
+// Web Push: incoming-call wake + alerts. This fires even when the app is
+// closed, which is what makes calls behave like WhatsApp.
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { title: 'CBCPoint', body: event.data ? event.data.text() : '' };
+  }
+  const kind = payload?.data?.kind || '';
+  const isCall = kind === 'incoming_call';
+  const options = {
+    body: payload.body || 'You have a new update.',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    tag: payload.tag || (isCall ? `call:${Date.now()}` : `cbc:${Date.now()}`),
+    renotify: true,
+    vibrate: isCall ? [400, 300, 400, 300, 800] : [200],
+    data: { url: (payload.data && payload.data.url) || '/notifications', callId: payload?.data?.callId || null },
+    actions: isCall
+      ? [
+          { action: 'answer', title: 'Answer' },
+          { action: 'decline', title: 'Decline' },
+        ]
+      : [{ action: 'open', title: 'Open' }],
+    // Incoming calls must demand attention; alerts can wait quietly.
+    silent: !isCall,
+    requireInteraction: isCall,
+  };
+  event.waitUntil(self.registration.showNotification(payload.title || 'CBCPoint', options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/notifications';
+  const fullUrl = new URL(targetUrl, self.location.origin).href;
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((clients) => {
+        for (const client of clients) {
+          if ('focus' in client) {
+            client.postMessage({ type: 'CBC_PUSH_OPEN', url: targetUrl, action: event.action });
+            if (client.url === fullUrl) return client.focus();
+          }
+        }
+        if (self.clients.openWindow) return self.clients.openWindow(fullUrl);
+        return undefined;
+      })
+      .then((client) => {
+        if (client && 'focus' in client && client.url !== fullUrl && 'navigate' in client) {
+          return client.navigate(fullUrl).then((c) => c.focus());
+        }
+        return client && 'focus' in client ? client.focus() : undefined;
+      }),
+  );
+});

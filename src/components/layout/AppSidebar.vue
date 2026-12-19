@@ -113,7 +113,11 @@ const groups: Array<{ label: string; items: NavItem[] }> = [
   {
     label: 'Connect',
     items: [
-      { to: '/communications', label: 'Messages', requiresInstitution: true },
+      { to: '/communications', label: 'Chats', requiresInstitution: true },
+      { to: '/calls', label: 'Contacts & Calls', requiresInstitution: true },
+      { to: '/friends', label: 'Friends', requiresInstitution: true },
+      { to: '/clubs', label: 'Clubs & Societies', requiresInstitution: true },
+      { to: '/debates', label: 'Debates', requiresInstitution: true },
       { to: '/mail', label: 'School Email', perm: ['institution.manage', 'comms.send'], requiresInstitution: true },
       { to: '/notifications', label: 'Notifications' },
       { to: '/calendar', label: 'Calendar', requiresInstitution: true, feature: 'calendar' },

@@ -12,6 +12,7 @@ export interface MailMessage {
   to: string[]
   snippet?: string
   text?: string
+  html?: string
   isRead: boolean
   trashedAt?: string | null
   createdAt: string
@@ -50,6 +51,23 @@ export const mailApi = {
     domainsFetch<Record<string, unknown>>(`/api/v1/email/mailboxes/${mailboxId}`, { query: { institutionId } }),
   createMailbox: (body: Record<string, unknown>) =>
     domainsFetch<Record<string, unknown>>('/api/v1/email/mailboxes', { method: 'POST', body }),
+  suggestAliases: (body: Record<string, unknown>) =>
+    domainsFetch<{
+      domain: string
+      domainId: string
+      sharedDomain: boolean
+      aiUsed: boolean
+      suggestions: Array<{ alias: string; address: string; available: boolean; recommended: boolean; source: string }>
+    }>('/api/v1/email/addresses/suggest', { method: 'POST', body }),
+  checkAddress: (institutionId: string, address: string) =>
+    domainsFetch<{
+      address: string
+      available: boolean
+      hosted: boolean
+      ownedByInstitution: boolean
+      sharedDomain: boolean
+      reason?: string
+    }>('/api/v1/email/addresses/check', { query: { institutionId, address } }),
   messages: async (mailboxId: string, query: Record<string, string | number | undefined>) =>
     toMessageList(
       await domainsFetch<unknown>(`/api/v1/email/mailboxes/${mailboxId}/messages`, { query }),

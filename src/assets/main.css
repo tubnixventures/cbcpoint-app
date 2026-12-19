@@ -103,12 +103,25 @@
     @apply w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-lg border border-slate-200/90;
     touch-action: pan-x pan-y;
   }
+  /* Kill the double inset (page px-4 + card p-4): tables span the full card
+     width on phones instead of squeezing into a bordered box. */
+  .card > .table-wrap {
+    @apply -mx-4 rounded-none border-x-0 sm:mx-0 sm:rounded-lg sm:border-x;
+  }
   .th {
-    @apply whitespace-nowrap border-b border-slate-200 bg-slate-50/90 px-3.5 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500;
+    @apply whitespace-nowrap border-b border-slate-200 bg-slate-50/90 px-2.5 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 sm:px-3.5;
   }
   .td {
-    @apply whitespace-nowrap px-3.5 py-2.5 text-sm tabular-nums text-slate-700;
+    @apply whitespace-nowrap px-2.5 py-2.5 text-sm tabular-nums text-slate-700 sm:px-3.5;
   }
+  .rich-read p { margin: 0 0 0.5em; }
+  .rich-read h1 { font-size: 1.25rem; font-weight: 700; margin: 0 0 0.5em; }
+  .rich-read h2 { font-size: 1.125rem; font-weight: 700; margin: 0 0 0.5em; }
+  .rich-read h3, .rich-read h4 { font-size: 1rem; font-weight: 700; margin: 0 0 0.5em; }
+  .rich-read ul { list-style: disc; padding-left: 1.5em; margin: 0 0 0.5em; }
+  .rich-read ol { list-style: decimal; padding-left: 1.5em; margin: 0 0 0.5em; }
+  .rich-read blockquote { border-left: 3px solid #e2e8f0; padding-left: 0.75em; color: #475569; margin: 0 0 0.5em; }
+  .rich-read a { color: #1668dc; text-decoration: underline; }
 }
 
 @keyframes cbc-pop-in {

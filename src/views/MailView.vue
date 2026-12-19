@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { mailApi, type MailFolder, type MailMessage } from '@/api/modules/mail'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
+import { sanitizeHtml } from '@/utils/sanitizeHtml'
 import PageHeader from '@/components/domain/PageHeader.vue'
 import MailComposer from '@/components/domain/MailComposer.vue'
 import ConfirmModal from '@/components/domain/ConfirmModal.vue'
@@ -193,7 +194,7 @@ function replyPrefill(forward: boolean) {
   const m = reader.value
   composer.initial = forward
     ? { subject: `Fwd: ${m.subject}`, text: `\n\n--- Forwarded ---\n${m.text ?? m.snippet ?? ''}` }
-    : { to: m.from, subject: `Re: ${m.subject}`, text: '', inReplyTo: m.id }
+    : { to: m.from, subject: `Re: ${m.subject}`, inReplyTo: m.id }
   reader.value = null
   composer.open = true
 }
@@ -257,7 +258,8 @@ function replyPrefill(forward: boolean) {
     </UiCard>
     <UiModal v-if="reader" :title="reader.subject" @close="reader = null">
       <p class="break-words text-xs text-slate-500">From {{ reader.from }} · To {{ reader.to.join(', ') }}</p>
-      <p class="mt-3 whitespace-pre-wrap break-words text-sm">{{ reader.text ?? reader.snippet }}</p>
+      <div v-if="reader.html" class="rich-read mt-3 break-words text-sm" v-html="sanitizeHtml(reader.html)" />
+      <p v-else class="mt-3 whitespace-pre-wrap break-words text-sm">{{ reader.text ?? reader.snippet }}</p>
       <template v-if="!isAudit" #footer>
         <UiButton variant="ghost" @click="replyPrefill(false)">Reply</UiButton>
         <UiButton variant="ghost" @click="replyPrefill(true)">Forward</UiButton>

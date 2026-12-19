@@ -28,10 +28,10 @@ const emit = defineEmits<{ (e: 'retry'): void }>()
     <table class="w-full border-collapse text-left">
       <thead>
         <tr>
-          <th v-for="c in columns" :key="c.key" scope="col" class="th first:rounded-tl-lg last:rounded-tr-lg">
+          <th v-for="c in columns" :key="c.key" scope="col" class="th first:sm:rounded-tl-lg last:sm:rounded-tr-lg">
             {{ c.label }}
           </th>
-          <th v-if="$slots.actions" scope="col" class="th rounded-tr-lg text-right"><span class="sr-only">Actions</span></th>
+          <th v-if="$slots.actions" scope="col" class="th text-right sm:rounded-tr-lg"><span class="sr-only">Actions</span></th>
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-100 bg-white">

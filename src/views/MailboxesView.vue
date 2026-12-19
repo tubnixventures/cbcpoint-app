@@ -46,6 +46,88 @@ const showCreate = ref(false)
 const saving = ref(false)
 const form = reactive({ domainId: '', address: '', displayName: '' })
 
+interface AliasSuggestion {
+  alias: string
+  address: string
+  available: boolean
+  recommended: boolean
+  source: string
+}
+const suggestName = ref('')
+const suggestKind = ref('person')
+const suggestContext = ref('')
+const suggesting = ref(false)
+const suggestions = ref<AliasSuggestion[]>([])
+const aiUsed = ref(false)
+const checking = ref(false)
+const availability = ref<{ available: boolean; reason?: string } | null>(null)
+let checkTimer: ReturnType<typeof setTimeout> | null = null
+
+const availabilityMessage = computed(() => {
+  if (!form.address || !form.address.includes('@')) return ''
+  if (checking.value) return 'Checking availability…'
+  if (!availability.value) return ''
+  if (availability.value.available) return 'Available — this address is free.'
+  switch (availability.value.reason) {
+    case 'address_taken': return 'Taken — another mailbox already uses this address.'
+    case 'domain_not_hosted': return 'This domain is not hosted on CBCPoint.'
+    case 'domain_not_active': return 'Email is not active for this domain yet.'
+    case 'domain_not_yours': return 'This domain belongs to another institution.'
+    default: return 'Not available.'
+  }
+})
+
+function queueAvailabilityCheck() {
+  availability.value = null
+  if (checkTimer) clearTimeout(checkTimer)
+  if (!form.address || !form.address.includes('@')) return
+  checkTimer = setTimeout(async () => {
+    checking.value = true
+    try {
+      availability.value = await mailApi.checkAddress(iid(), form.address.trim())
+    } catch {
+      availability.value = null
+    } finally {
+      checking.value = false
+    }
+  }, 400)
+}
+
+async function suggest() {
+  if (!form.domainId || suggestName.value.trim().length < 2) {
+    ui.notify('error', 'Pick a domain and enter a staff or school name first.')
+    return
+  }
+  suggesting.value = true
+  try {
+    const res = await mailApi.suggestAliases({
+      institutionId: iid(),
+      domainId: form.domainId,
+      fullName: suggestName.value.trim(),
+      kind: suggestKind.value,
+      ...(suggestContext.value.trim() ? { context: suggestContext.value.trim() } : {}),
+    })
+    suggestions.value = res.suggestions
+    aiUsed.value = res.aiUsed
+    const pick = res.suggestions.find((s) => s.recommended && s.available)
+    if (pick) {
+      form.address = pick.address
+      queueAvailabilityCheck()
+    }
+    if (!form.displayName) form.displayName = suggestName.value.trim()
+  } catch (e) {
+    ui.notify('error', e instanceof Error ? e.message : 'Could not load suggestions.')
+  } finally {
+    suggesting.value = false
+  }
+}
+
+function pickSuggestion(s: AliasSuggestion) {
+  if (!s.available) return
+  form.address = s.address
+  availability.value = { available: true }
+}
+
 function reloadAll() {
   void list.reload()
   if (isRoot.value) void auditList.reload()
@@ -54,6 +136,10 @@ function reloadAll() {
 async function create() {
   if (!form.domainId || !form.address || !form.displayName) {
     ui.notify('error', 'Domain, address, and display name are required.')
+    return
+  }
+  if (availability.value && !availability.value.available) {
+    ui.notify('error', availabilityMessage.value || 'That address is not available.')
     return
   }
   saving.value = true
@@ -157,9 +243,52 @@ async function create() {
       <div class="grid gap-3">
         <UiSelect label="Domain" :model-value="form.domainId"
           :options="rowsOf(domains.data.value).map((d) => ({ value: String(d.id), label: String(d.domain ?? d.id) }))"
-          @update:model-value="form.domainId = $event" />
-        <UiInput label="Address" :model-value="form.address" placeholder="info@school.ac.ke" required
-          @update:model-value="form.address = $event" />
+          @update:model-value="form.domainId = $event; suggestions = []" />
+        <div class="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+          <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">AI alias suggestions</p>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <UiInput label="Staff or school name" :model-value="suggestName" placeholder="Brian Mangana"
+              @update:model-value="suggestName = $event" />
+            <UiSelect label="Kind" :model-value="suggestKind"
+              :options="[{ value: 'person', label: 'Person' }, { value: 'school', label: 'School / office' }]"
+              @update:model-value="suggestKind = $event" />
+          </div>
+          <UiInput label="Role (optional)" :model-value="suggestContext" placeholder="e.g. teacher, bursar, admissions"
+            @update:model-value="suggestContext = $event" />
+          <div>
+            <UiButton variant="secondary" :loading="suggesting" @click="suggest">Suggest aliases</UiButton>
+            <p v-if="aiUsed" class="mt-1 text-xs text-slate-500">Includes Cloudflare AI picks for this name.</p>
+          </div>
+          <div v-if="suggestions.length > 0" class="flex flex-wrap gap-2">
+            <button
+              v-for="s in suggestions"
+              :key="s.address"
+              type="button"
+              :disabled="!s.available"
+              :title="s.available ? `Use ${s.address}` : `${s.address} is taken`"
+              class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition"
+              :class="s.address === form.address
+                ? 'border-brand-600 bg-brand-50 text-brand-800'
+                : s.available
+                  ? 'border-slate-300 bg-white text-slate-700 hover:border-brand-400 hover:text-brand-700'
+                  : 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through'"
+              @click="pickSuggestion(s)"
+            >
+              {{ s.address }}
+              <span v-if="s.recommended && s.available" class="rounded-full bg-brand-600 px-1.5 py-px text-[10px] font-bold uppercase text-white">Default</span>
+              <span v-else-if="s.source === 'ai' && s.available" class="rounded-full bg-teal-100 px-1.5 py-px text-[10px] font-bold uppercase text-teal-700">AI</span>
+            </button>
+          </div>
+        </div>
+        <div>
+          <UiInput label="Address" :model-value="form.address" placeholder="info@school.ac.ke" required
+            @update:model-value="form.address = $event; queueAvailabilityCheck()" />
+          <p v-if="availabilityMessage" class="mt-1 text-xs"
+            :class="availability?.available ? 'text-emerald-600' : checking ? 'text-slate-500' : 'text-red-600'">
+            {{ availabilityMessage }}
+          </p>
+          <p v-else class="mt-1 text-xs text-slate-400">Type any address — even on our own domains — to check if it is free.</p>
+        </div>
         <UiInput label="Display name" :model-value="form.displayName" placeholder="School Office" required
           @update:model-value="form.displayName = $event" />
       </div>

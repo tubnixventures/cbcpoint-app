@@ -11,7 +11,8 @@ import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
-import UiTextarea from '@/components/ui/UiTextarea.vue'
+import RichEditor from '@/components/ui/RichEditor.vue'
+import { htmlToText } from '@/utils/sanitizeHtml'
 import UiModal from '@/components/ui/UiModal.vue'
 
 const ui = useUiStore()
@@ -22,7 +23,7 @@ const saving = ref(false)
 const form = reactive({ subjectType: 'student', studentId: '', severity: 'minor', category: '', title: '', description: '' })
 
 async function openCase() {
-  if (!form.title || !form.description || (form.subjectType === 'student' && !form.studentId)) {
+  if (!form.title || !htmlToText(form.description) || (form.subjectType === 'student' && !form.studentId)) {
     ui.notify('error', 'Title, description, and the subject are required.')
     return
   }
@@ -82,7 +83,11 @@ async function openCase() {
           <UiInput label="Title" :model-value="form.title" required @update:model-value="form.title = $event" />
         </div>
         <div class="sm:col-span-2">
-          <UiTextarea label="Description" :model-value="form.description" required @update:model-value="form.description = $event" />
+          <div>
+            <label class="mb-1 block text-sm font-medium text-slate-700">Description</label>
+            <RichEditor :model-value="form.description" :compact="true" min-height="110px" placeholder="Describe the incident…"
+              @update:model-value="form.description = $event" />
+          </div>
         </div>
       </div>
       <template #footer>
