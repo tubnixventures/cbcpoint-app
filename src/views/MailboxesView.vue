@@ -26,6 +26,12 @@ const tab = ref('mine')
 const q = ref('')
 
 const list = useResource(() => mailApi.mailboxes(iid(), q.value ? { q: q.value } : undefined))
+
+const mailboxErrorMessage = computed(() => {
+  const err = list.error.value ?? 'Could not load mailboxes.'
+  if (/could not reach|network|offline|fetch/i.test(err)) return `${err} Is the email service running?`
+  return err
+})
 const auditList = useResource(async () => {
   if (!isRoot.value) return []
   try {
@@ -189,7 +195,7 @@ async function create() {
     <UiErrorState
       v-if="list.error.value && tab === 'mine'"
       title="Could not load mailboxes"
-      :message="`${list.error.value} Is the email service running?`"
+      :message="mailboxErrorMessage"
       @retry="list.reload()"
     />
     <UiCard v-else-if="tab === 'mine'">

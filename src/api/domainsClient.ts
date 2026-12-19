@@ -1,17 +1,12 @@
 import { nanoid } from 'nanoid'
 import { z } from 'zod'
-import { ApiError } from './client'
+import { ApiError, tryRefreshTokens } from './client'
 import { outboxAdd } from '@/pwa/outbox'
 
 let tokenGetter: () => string | null = () => null
-let unauthorizedHandler: () => void = () => {}
 
 export function setDomainsTokenGetter(fn: () => string | null) {
   tokenGetter = fn
-}
-
-export function onDomainsUnauthorized(fn: () => void) {
-  unauthorizedHandler = fn
 }
 
 const successSchema = z.object({
@@ -43,6 +38,8 @@ export interface DomainsRequestOptions {
   queueable?: boolean
   /** Human label shown in the pending-sync list. */
   queueLabel?: string
+  /** @internal Set when retrying after a silent refresh — never pass directly. */
+  _retried?: boolean
 }
 
 export async function domainsFetch<T = unknown>(path: string, opts: DomainsRequestOptions = {}): Promise<T> {
@@ -86,9 +83,18 @@ export async function domainsFetch<T = unknown>(path: string, opts: DomainsReque
     }
     throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach the email service. Check your connection.')
   }
+  // A domains 401 never logs the user out: the core API is the source of truth
+  // for session validity, and a domains rejection usually means the email
+  // service is misconfigured — not that the user's session expired.
   if (res.status === 401 && opts.auth !== false && !opts.noAuthRedirect) {
-    unauthorizedHandler()
-    throw new ApiError(401, 'UNAUTHORIZED', 'Your session expired. Please sign in again.')
+    if (!opts._retried && (await tryRefreshTokens())) {
+      return domainsFetch<T>(path, { ...opts, _retried: true })
+    }
+    throw new ApiError(
+      401,
+      'DOMAINS_UNAUTHORIZED',
+      'The email service rejected the request. Sign-in still works — the email service may be misconfigured.',
+    )
   }
   const json = (await res.json().catch(() => null)) as unknown
   if (!res.ok) {

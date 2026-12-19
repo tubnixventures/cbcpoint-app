@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { ApiError, onUnauthorized, setAuthTokenGetter } from '@/api/client'
-import { onDomainsUnauthorized, setDomainsTokenGetter } from '@/api/domainsClient'
+import { ApiError, onUnauthorized, setAuthRefresher, setAuthTokenGetter } from '@/api/client'
+import { setDomainsTokenGetter } from '@/api/domainsClient'
 import { authApi, type AuthContext, type Membership } from '@/api/modules/auth'
 
 const ACCESS_KEY = 'cbcpoint.accessToken'
@@ -59,8 +59,8 @@ export const useAuthStore = defineStore('auth', () => {
   function wireClient() {
     setAuthTokenGetter(() => accessToken.value)
     onUnauthorized(() => logout(true))
+    setAuthRefresher(() => refresh())
     setDomainsTokenGetter(() => accessToken.value)
-    onDomainsUnauthorized(() => logout(true))
   }
 
   async function fetchMe(): Promise<void> {
@@ -104,10 +104,31 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /** Drop every institution-scoped store + cached resource (dynamic to avoid cycles). */
+  async function resetDataStores(): Promise<void> {
+    const [institutionMod, chatMod, callMod, realtimeMod, cacheMod] = await Promise.all([
+      import('@/stores/institution'),
+      import('@/stores/chat'),
+      import('@/stores/call'),
+      import('@/stores/realtime'),
+      import('@/utils/resourceCache'),
+    ])
+    institutionMod.useInstitutionStore().$reset()
+    chatMod.useChatStore().$reset()
+    callMod.useCallStore().$reset()
+    realtimeMod.useRealtimeStore().$reset()
+    cacheMod.clearResourceCache()
+  }
+
   async function switchPortal(membershipId: string): Promise<void> {
     const res = await authApi.switchPortal(membershipId)
     if (res.accessToken) persist(res.accessToken, res.refreshToken ?? refreshToken.value)
     await fetchMe()
+    void fetchProfile()
+    await resetDataStores()
+    // Land on a fresh dashboard: the previous view's institution data is stale.
+    const router = (await import('@/router')).default
+    await router.push('/dashboard').catch(() => {})
   }
 
   async function refresh(): Promise<boolean> {
@@ -134,6 +155,8 @@ export const useAuthStore = defineStore('auth', () => {
     context.value = null
     memberships.value = []
     profile.value = null
+    bootstrapped.value = false
+    await resetDataStores().catch(() => {})
   }
 
   async function bootstrap(): Promise<void> {

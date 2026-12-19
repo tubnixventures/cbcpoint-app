@@ -33,6 +33,9 @@ const successEnvelopeSchema = z.object({
 
 let tokenGetter: () => string | null = () => null
 let unauthorizedHandler: () => void = () => {}
+let refreshHandler: (() => Promise<boolean>) | null = null
+/** Single-flight refresh: parallel 401s must not race the rotating refresh token. */
+let refreshPromise: Promise<boolean> | null = null
 
 export function setAuthTokenGetter(fn: () => string | null) {
   tokenGetter = fn
@@ -44,6 +47,22 @@ export function getAuthToken(): string | null {
 
 export function onUnauthorized(fn: () => void) {
   unauthorizedHandler = fn
+}
+
+export function setAuthRefresher(fn: () => Promise<boolean>) {
+  refreshHandler = fn
+}
+
+/** Shared single-flight refresh for the core and domains clients. */
+export async function tryRefreshTokens(): Promise<boolean> {
+  if (!refreshHandler) return false
+  if (!refreshPromise) {
+    refreshPromise = refreshHandler().catch(() => false)
+    void refreshPromise.finally(() => {
+      refreshPromise = null
+    })
+  }
+  return refreshPromise
 }
 
 export function apiBaseUrl(): string {
@@ -66,6 +85,8 @@ export interface ApiRequestOptions {
   queueable?: boolean
   /** Human label shown in the pending-sync list. */
   queueLabel?: string
+  /** @internal Set when retrying after a silent refresh — never pass directly. */
+  _retried?: boolean
 }
 
 export async function apiFetch<T = unknown>(path: string, opts: ApiRequestOptions = {}): Promise<T> {
@@ -113,7 +134,12 @@ export async function apiFetch<T = unknown>(path: string, opts: ApiRequestOption
     }
     throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach the server. Check your connection.')
   }
-  if (res.status === 401 && opts.auth !== false && !opts.noAuthRedirect) {
+  // Explicit-token calls (billing, invites) fail on their own: never refresh or
+  // log out the session because a short-lived single-purpose token expired.
+  if (res.status === 401 && opts.auth !== false && !opts.noAuthRedirect && opts.token === undefined) {
+    if (!opts._retried && (await tryRefreshTokens())) {
+      return apiFetch<T>(path, { ...opts, _retried: true })
+    }
     unauthorizedHandler()
     throw new ApiError(401, 'UNAUTHORIZED', 'Your session expired. Please sign in again.')
   }

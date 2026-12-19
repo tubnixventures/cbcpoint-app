@@ -1,7 +1,17 @@
-import { onBeforeUnmount, ref } from 'vue'
+import { onBeforeUnmount, ref, type Ref } from 'vue'
 import { apiBaseUrl, getAuthToken } from '@/api/client'
+import { useRealtimeStore } from '@/stores/realtime'
 
 export type SocketHandler = (message: Record<string, unknown>) => void
+
+export interface RealtimeSocket {
+  connected: Ref<boolean>
+  send: (payload: Record<string, unknown>) => boolean
+  join: (room: string) => void
+  leave: (room: string) => void
+  disconnect: () => void
+  reconnect: () => void
+}
 
 function wsBase(): string {
   const base = apiBaseUrl()
@@ -11,8 +21,21 @@ function wsBase(): string {
 
 let socketSeq = 0
 
-/** Managed WebSocket with token auth, heartbeat, and backoff reconnect. */
-export function useRealtimeSocket(path: string, onMessage: SocketHandler) {
+export interface SocketOptions {
+  /** Logical channel name published to the realtime store (calls, chat, debate). */
+  channel?: string
+}
+
+/**
+ * Managed WebSocket with token auth, heartbeat, and backoff reconnect.
+ * Framework-free factory: safe to own from a Pinia store. Components should
+ * use {@link useRealtimeSocket} so the socket closes on unmount.
+ */
+export function createRealtimeSocket(
+  path: string,
+  onMessage: SocketHandler,
+  opts: SocketOptions = {},
+): RealtimeSocket {
   const connected = ref(false)
   const id = ++socketSeq
   let ws: WebSocket | null = null
@@ -21,6 +44,12 @@ export function useRealtimeSocket(path: string, onMessage: SocketHandler) {
   let attempts = 0
   let closed = false
   let pendingJoins: string[] = []
+  let releaseTrack: (() => void) | null = null
+
+  function untrack() {
+    releaseTrack?.()
+    releaseTrack = null
+  }
 
   function cleanup() {
     if (pingTimer) clearInterval(pingTimer)
@@ -58,6 +87,14 @@ export function useRealtimeSocket(path: string, onMessage: SocketHandler) {
     ws.onopen = () => {
       connected.value = true
       attempts = 0
+      untrack()
+      if (opts.channel) {
+        try {
+          releaseTrack = useRealtimeStore().trackChannel(opts.channel)
+        } catch {
+          /* store unavailable (tests) — socket still works */
+        }
+      }
       for (const room of pendingJoins) send({ type: 'join', room })
       pingTimer = setInterval(() => send({ type: 'ping' }), 25000)
     }
@@ -72,6 +109,7 @@ export function useRealtimeSocket(path: string, onMessage: SocketHandler) {
     }
     ws.onclose = () => {
       connected.value = false
+      untrack()
       scheduleReconnect()
     }
     ws.onerror = () => {
@@ -113,10 +151,21 @@ export function useRealtimeSocket(path: string, onMessage: SocketHandler) {
   function disconnect() {
     closed = true
     connected.value = false
+    untrack()
     cleanup()
   }
 
-  onBeforeUnmount(disconnect)
   connect()
   return { connected, send, join, leave, disconnect, reconnect: connect }
+}
+
+/** Component-owned socket: identical to the factory but closes on unmount. */
+export function useRealtimeSocket(
+  path: string,
+  onMessage: SocketHandler,
+  opts: SocketOptions = {},
+): RealtimeSocket {
+  const socket = createRealtimeSocket(path, onMessage, opts)
+  onBeforeUnmount(() => socket.disconnect())
+  return socket
 }

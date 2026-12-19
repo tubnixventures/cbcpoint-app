@@ -2,9 +2,11 @@
 import { reactive, ref } from 'vue'
 import { operationsApi } from '@/api/modules/operations'
 import { useResource } from '@/composables/useResource'
+import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import PageHeader from '@/components/domain/PageHeader.vue'
 import SearchBar from '@/components/domain/SearchBar.vue'
+import UiAlert from '@/components/ui/UiAlert.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiTable from '@/components/ui/UiTable.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -12,6 +14,7 @@ import UiInput from '@/components/ui/UiInput.vue'
 import RichEditor from '@/components/ui/RichEditor.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 
+const auth = useAuthStore()
 const ui = useUiStore()
 const q = ref('')
 const list = useResource(() => operationsApi.assignments(q.value ? { q: q.value } : undefined))
@@ -53,6 +56,10 @@ async function create() {
         <UiButton variant="primary" @click="showCreate = true">New assignment</UiButton>
       </template>
     </PageHeader>
+    <UiAlert v-if="!auth.hasInstitution" tone="info">
+      Classwork from your teachers appears here automatically. If this list is empty, ask your school to
+      link your account using your email address or birth certificate number.
+    </UiAlert>
     <div class="max-w-md">
       <SearchBar v-model="q" placeholder="Search assignments…" :loading="list.loading.value"
         @search="list.reload()" @clear="list.reload()" />
